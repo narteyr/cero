@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
+import com.crunchy.cero.ui.components.AvatarPhoto
+import com.crunchy.cero.ui.components.UserAvatar
 import javax.inject.Singleton
 
 
@@ -39,6 +41,7 @@ class UserService @Inject constructor(
     private val userRepository: UserRepository,
     private val sessionStore: SessionStore,
     private val syncService: SyncService,
+    private val avatarPhotoStore: AvatarPhotoStore,
     @ApplicationScope private val appScope: CoroutineScope,
 ) {
 
@@ -126,10 +129,26 @@ class UserService @Inject constructor(
         return Result.success(updated)
     }
 
+    suspend fun updateAvatarPhoto(jpeg: ByteArray, fallback: UserAvatar): Result<User> {
+        val me = currentUser().first() ?: return Result.failure(NotSignedInException())
+        val version = System.currentTimeMillis()
+        try {
+            avatarPhotoStore.upload(me.id, version, jpeg)
+        } catch (e: RestException) {
+            return Result.failure(e)
+        } catch (e: HttpRequestException) {
+            return Result.failure(e)
+        } catch (e: HttpRequestTimeoutException) {
+            return Result.failure(e)
+        }
+        return updateAvatar(fallback.copy(photo = AvatarPhoto(me.id, version)).encode())
+    }
+
     suspend fun signOut() {
         appScope.async {
             syncService.push()
             syncService.wipeLocalData()
+            avatarPhotoStore.clear()
             try {
                 authService.signOut()
             } catch (e: RestException) {
@@ -141,6 +160,7 @@ class UserService @Inject constructor(
     suspend fun deleteAccount(): Result<Unit> = appScope.async {
         try {
             syncService.push()
+            currentUser().first()?.let { avatarPhotoStore.remove(it.id) }
             usersApi.deleteMyAccount()
         } catch (e: RestException) {
             val unsettled = e.message.orEmpty().contains(UNSETTLED_BALANCES) || e.error.contains(UNSETTLED_BALANCES)
@@ -151,6 +171,7 @@ class UserService @Inject constructor(
             return@async Result.failure(e)
         }
         syncService.wipeLocalData()
+        avatarPhotoStore.clear()
         try {
             authService.signOut()
         } catch (e: RestException) {

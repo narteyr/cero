@@ -1,5 +1,35 @@
 package com.crunchy.cero.ui.screens.addcost
 
+import com.crunchy.cero.ui.components.SegmentedPills
+import com.crunchy.cero.ui.components.SelectionMark
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import com.crunchy.cero.ui.components.RollingText
+import com.crunchy.cero.ui.components.pressScale
+import com.crunchy.cero.ui.components.riseIn
+import kotlinx.coroutines.delay
 import com.crunchy.cero.ui.components.CeroHaptic
 import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.animation.core.animateFloatAsState
@@ -53,13 +83,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -166,6 +193,15 @@ fun AddCostContent(
 ) {
     val colors = CeroTheme.colors
     val shares = state.sharesCents
+    var introPlayed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(ADD_COST_INTRO_MILLIS)
+        introPlayed = true
+    }
+    val animateIn = remember { !introPlayed }
+    var section = 0
+    @Composable
+    fun Modifier.entrance(): Modifier = riseIn(delayMillis = 60L + section++ * 45L, enabled = animateIn)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -183,13 +219,18 @@ fun AddCostContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 30.dp),
+                    .padding(top = 30.dp)
+                    .entrance(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 AmountField(cents = state.amountCents, currency = state.currency, onDigitsChange = onAmountDigitsChange)
                 CurrencyChip(currency = state.currency, onClick = onChooseCurrency)
-                if (state.isConverted) {
+                AnimatedVisibility(
+                    visible = state.isConverted,
+                    enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                    exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
+                ) {
                     ConversionSection(
                         state = state,
                         onEditRate = onEditRate,
@@ -208,20 +249,28 @@ fun AddCostContent(
                 onClick = onScanReceipt,
                 modifier = Modifier
                     .padding(top = 22.dp)
-                    .align(Alignment.CenterHorizontally),
+                    .align(Alignment.CenterHorizontally)
+                    .entrance(),
             )
             PaidByRow(
                 state = state,
                 onSelectPayer = onSelectPayer,
-                modifier = Modifier.padding(top = 30.dp),
+                modifier = Modifier
+                    .padding(top = 30.dp)
+                    .entrance(),
             )
-            SplitRow(selected = state.splitMode, onSelect = onSelectSplitMode)
-            if (state.splitMode == SplitMode.Exact && state.amountCents > 0) {
+            SplitRow(selected = state.splitMode, onSelect = onSelectSplitMode, modifier = Modifier.entrance())
+            AnimatedVisibility(
+                visible = state.splitMode == SplitMode.Exact && state.amountCents > 0,
+                enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
+            ) {
                 RemainingHint(remainingCents = state.remainingCents, currency = state.currency)
             }
             state.members.forEach { member ->
                 val included = member.id in state.includedIds
                 MemberRow(
+                    modifier = Modifier.entrance(),
                     member = member,
                     isPayer = member.id == state.payerId,
                     included = included,
@@ -235,13 +284,21 @@ fun AddCostContent(
                 )
             }
         }
-        state.errorRes?.let { error ->
-            FieldErrorText(
-                message = stringResource(error),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Spacing.sm),
-            )
+        var lastError by remember { mutableStateOf(state.errorRes) }
+        if (state.errorRes != null) lastError = state.errorRes
+        AnimatedVisibility(
+            visible = state.errorRes != null,
+            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
+        ) {
+            lastError?.let { error ->
+                FieldErrorText(
+                    message = stringResource(error),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.sm),
+                )
+            }
         }
         PrimaryButton(
             text = addButtonText(state),
@@ -295,7 +352,19 @@ private fun AddCostTopBar(groupName: String, onClose: () -> Unit, onChooseGroup:
 private fun AmountField(cents: Long, currency: String, onDigitsChange: (String) -> Unit) {
     val colors = CeroTheme.colors
     val type = CeroTheme.type
-    val affix = SpanStyle(fontSize = 26.sp, color = colors.textSecondary, letterSpacing = 0.sp)
+    val previous = remember { mutableLongStateOf(cents) }
+    val rollUp = cents >= previous.longValue
+    SideEffect { previous.longValue = cents }
+    val affixStyle = type.displayAmount.copy(fontSize = 26.sp, lineHeight = 68.sp, letterSpacing = 0.sp)
+    val wholeStyle = type.displayAmount.copy(fontSize = 68.sp, lineHeight = 68.sp)
+    val wholeColor by animateColorAsState(if (cents == 0L) colors.textMuted else colors.textPrimary, label = "amountColor")
+    val bump = remember { Animatable(1f) }
+    LaunchedEffect(cents) {
+        if (cents != 0L) {
+            bump.snapTo(1.035f)
+            bump.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
+        }
+    }
     val symbol = currencySymbol(currency)
     val centsSuffix = stringResource(R.string.addcost_cents_suffix, (cents % 100).toInt())
     val amountLabel = stringResource(R.string.addcost_cd_amount, formatCents(cents, currency))
@@ -309,16 +378,28 @@ private fun AmountField(cents: Long, currency: String, onDigitsChange: (String) 
         modifier = Modifier.semantics { contentDescription = amountLabel },
         decorationBox = { innerTextField ->
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(affix) { append(symbol) }
-                        withStyle(SpanStyle(fontSize = 68.sp, color = colors.textPrimary)) {
-                            append((cents / 100).toString())
-                        }
-                        withStyle(affix) { append(centsSuffix) }
+                Row(
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = bump.value
+                        scaleY = bump.value
                     },
-                    style = type.displayAmount.copy(lineHeight = 68.sp),
-                )
+                ) {
+                    Text(text = symbol, style = affixStyle, color = colors.textSecondary, modifier = Modifier.alignByBaseline())
+                    RollingText(
+                        text = (cents / 100).toString(),
+                        style = wholeStyle,
+                        color = wholeColor,
+                        rollUp = rollUp,
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                    RollingText(
+                        text = centsSuffix,
+                        style = affixStyle,
+                        color = colors.textSecondary,
+                        rollUp = rollUp,
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                }
                 Box(
                     Modifier
                         .matchParentSize()
@@ -387,13 +468,20 @@ private fun DescriptionField(
 @Composable
 private fun ScanReceiptButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
+            .pressScale(source, 0.96f)
             .height(48.dp)
             .clip(CircleShape)
             .background(colors.surface)
             .border(1.dp, colors.borderStrong, CircleShape)
-            .clickable(role = Role.Button, onClick = withHaptic(CeroHaptic.Tap, onClick))
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = withHaptic(CeroHaptic.Tap, onClick),
+            )
             .padding(horizontal = Spacing.xl),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -538,9 +626,9 @@ private fun PayerMenuItem(member: CostMember, selected: Boolean, onClick: () -> 
 }
 
 @Composable
-private fun SplitRow(selected: SplitMode, onSelect: (SplitMode) -> Unit) {
+private fun SplitRow(selected: SplitMode, onSelect: (SplitMode) -> Unit, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
-    Column(Modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         HorizontalDivider(thickness = Sizes.hairline, color = colors.hairline)
         Row(
             modifier = Modifier
@@ -550,43 +638,15 @@ private fun SplitRow(selected: SplitMode, onSelect: (SplitMode) -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             CaptionText(stringResource(R.string.addcost_split))
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(colors.surface)
-                    .border(1.dp, colors.hairline, CircleShape)
-                    .padding(Spacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                SplitMode.entries.forEach { mode ->
-                    SplitOption(
-                        label = stringResource(splitLabel(mode)),
-                        selected = mode == selected,
-                        onClick = { onSelect(mode) },
-                    )
-                }
-            }
+            SegmentedPills(
+                options = SplitMode.entries,
+                selected = selected,
+                onSelect = onSelect,
+                label = { stringResource(splitLabel(it)) },
+                outerPadding = Spacing.xs,
+                spacing = Spacing.xs,
+            )
         }
-    }
-}
-
-@Composable
-private fun SplitOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = CeroTheme.colors
-    Box(
-        modifier = Modifier
-            .height(36.dp)
-            .clip(CircleShape)
-            .background(if (selected) colors.textPrimary else colors.surface)
-            .clickable(role = Role.Tab, onClick = withHaptic(CeroHaptic.Select, onClick))
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = CeroTheme.type.secondary.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            color = if (selected) colors.background else colors.textSecondary,
-        )
     }
 }
 
@@ -599,6 +659,7 @@ private fun splitLabel(mode: SplitMode): Int = when (mode) {
 @Composable
 private fun MemberRow(
     member: CostMember,
+    modifier: Modifier = Modifier,
     isPayer: Boolean,
     included: Boolean,
     shareCents: Long?,
@@ -615,27 +676,37 @@ private fun MemberRow(
     } else {
         stringResource(R.string.username_handle, member.username)
     }
+    val previousShare = remember { mutableLongStateOf(shareCents ?: 0L) }
+    val shareUp = (shareCents ?: 0L) >= previousShare.longValue
+    SideEffect { previousShare.longValue = shareCents ?: 0L }
     ListRow(
         height = 58.dp,
         onClick = onClick,
+        modifier = modifier,
         leading = { Avatar(animal = member.avatar, size = Sizes.avatarList) },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (included && shareCents != null) {
+                AnimatedVisibility(
+                    visible = included && shareCents != null,
+                    enter = fadeIn(tween(180)) + expandHorizontally(expandFrom = Alignment.End),
+                    exit = fadeOut(tween(120)) + shrinkHorizontally(shrinkTowards = Alignment.End),
+                ) {
+                    val cents = shareCents ?: 0L
                     if (editable) {
                         ShareField(
-                            cents = shareCents,
+                            cents = cents,
                             currency = currency,
                             requestFocus = requestFocus,
                             onFocused = onFocused,
-                            label = stringResource(R.string.addcost_cd_share, memberName(member), formatCents(shareCents, currency)),
+                            label = stringResource(R.string.addcost_cd_share, memberName(member), formatCents(cents, currency)),
                             onDigitsChange = onShareChange,
                         )
                     } else {
-                        Text(
-                            text = formatCents(shareCents, currency),
+                        RollingText(
+                            text = formatCents(cents, currency),
                             style = CeroTheme.type.rowAmount.copy(fontSize = 17.sp),
                             color = colors.textPrimary,
+                            rollUp = shareUp,
                         )
                     }
                 }
@@ -716,28 +787,6 @@ private fun RemainingHint(remainingCents: Long, currency: String) {
         color = if (remainingCents == 0L) colors.textSecondary else colors.accentText,
         modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.xs),
     )
-}
-
-@Composable
-private fun SelectionMark(selected: Boolean) {
-    val colors = CeroTheme.colors
-    if (selected) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(colors.accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            CeroIcon(icon = R.drawable.ic_check, size = 14.dp, tint = colors.onAccent)
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .border(1.5.dp, colors.borderStrong, CircleShape),
-        )
-    }
 }
 
 @Composable
@@ -872,6 +921,8 @@ private fun RateField(text: String, label: String, onTextChange: (String) -> Uni
         },
     )
 }
+
+private const val ADD_COST_INTRO_MILLIS = 900L
 
 @Preview(showBackground = true, backgroundColor = 0xFF1A1B1A, widthDp = 390, heightDp = 844)
 @Composable

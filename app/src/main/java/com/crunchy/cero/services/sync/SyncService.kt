@@ -117,6 +117,7 @@ class SyncService @Inject constructor(
             pullExpenses(me)
             pullShares(me)
             pullHandles(me)
+            refreshProfiles()
             Result.success(Unit)
         } catch (e: RestException) {
             Log.w(TAG, "pull rejected: ${e.message}")
@@ -321,6 +322,12 @@ class SyncService @Inject constructor(
         expenseRepository.saveExpensesFromServer(
             records.filter { it.groupId in knownGroups && it.paidBy in knownUsers }.map { it.toEntity() }
         )
+    }
+
+    private suspend fun refreshProfiles() {
+        userRepository.allIds().chunked(PAGE_SIZE.toInt()).forEach { ids ->
+            userRepository.saveAllFromServer(usersApi.usersByIds(ids))
+        }
     }
 
     private suspend fun ensureUsers(ids: List<String>): Set<String> {

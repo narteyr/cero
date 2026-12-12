@@ -1,5 +1,13 @@
 package com.crunchy.cero.ui.screens.settings
 
+import com.crunchy.cero.ui.components.SegmentedPills
+import com.crunchy.cero.ui.components.riseIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
 import com.crunchy.cero.ui.components.CeroHaptic
 import com.crunchy.cero.ui.components.withHaptic
 import androidx.annotation.StringRes
@@ -119,6 +127,15 @@ fun SettingsContent(
     onAddCost: () -> Unit = {},
 ) {
     val colors = CeroTheme.colors
+    var introPlayed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(SETTINGS_INTRO_MILLIS)
+        introPlayed = true
+    }
+    val animateIn = remember { !introPlayed }
+    var block = 0
+    @Composable
+    fun Modifier.entrance(): Modifier = riseIn(delayMillis = 40L + block++ * 40L, enabled = animateIn)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -141,11 +158,11 @@ fun SettingsContent(
         ProfileCard(
             state = state,
             onEdit = onEditProfile,
-            modifier = Modifier.padding(top = 18.dp),
+            modifier = Modifier.padding(top = 18.dp).entrance(),
         )
 
-        SettingsSectionHeader(R.string.payments, Modifier.padding(top = 20.dp))
-        ListRow(height = 54.dp, onClick = onPaymentMethods, leading = {}, trailing = {
+        SettingsSectionHeader(R.string.payments, Modifier.padding(top = 20.dp).entrance())
+        ListRow(height = 54.dp, onClick = onPaymentMethods, modifier = Modifier.entrance(), leading = {}, trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 RowValue(stringResource(R.string.connected_count, state.connectedPaymentCount))
                 Chevron()
@@ -154,13 +171,13 @@ fun SettingsContent(
             RowLabel(stringResource(R.string.how_i_get_paid))
         }
 
-        SettingsSectionHeader(R.string.preferences, Modifier.padding(top = Spacing.lg))
-        ListRow(height = 58.dp, leading = {}, trailing = {
+        SettingsSectionHeader(R.string.preferences, Modifier.padding(top = Spacing.lg).entrance())
+        ListRow(height = 58.dp, modifier = Modifier.entrance(), leading = {}, trailing = {
             AppearanceSelector(selected = state.appearance, onSelect = onAppearanceChange)
         }) {
             RowLabel(stringResource(R.string.appearance))
         }
-        ListRow(height = 54.dp, onClick = onCurrency, leading = {}, trailing = {
+        ListRow(height = 54.dp, onClick = onCurrency, modifier = Modifier.entrance(), leading = {}, trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 RowValue(stringResource(R.string.currency_code_symbol, state.currency, currencySymbol(state.currency)))
                 Chevron()
@@ -169,11 +186,11 @@ fun SettingsContent(
             RowLabel(stringResource(R.string.default_currency))
         }
 
-        SettingsSectionHeader(R.string.account, Modifier.padding(top = Spacing.lg))
-        ListRow(height = 50.dp, onClick = onSignOut, leading = {}, trailing = { Chevron() }) {
+        SettingsSectionHeader(R.string.account, Modifier.padding(top = Spacing.lg).entrance())
+        ListRow(height = 50.dp, onClick = onSignOut, modifier = Modifier.entrance(), leading = {}, trailing = { Chevron() }) {
             RowLabel(stringResource(R.string.sign_out))
         }
-        ListRow(height = 50.dp, onClick = onDeleteAccount, leading = {}, trailing = { Chevron() }) {
+        ListRow(height = 50.dp, onClick = onDeleteAccount, modifier = Modifier.entrance(), leading = {}, trailing = { Chevron() }) {
             RowLabel(stringResource(R.string.delete_account), muted = true)
         }
 
@@ -249,37 +266,16 @@ private fun SettingsSectionHeader(
 
 @Composable
 private fun AppearanceSelector(selected: Appearance, onSelect: (Appearance) -> Unit) {
-    val colors = CeroTheme.colors
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(colors.surface)
-            .border(1.dp, colors.hairline, CircleShape)
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Appearance.entries.forEach { option ->
-            val isSelected = option == selected
-            Box(
-                modifier = Modifier
-                    .height(28.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) colors.textPrimary else colors.surface)
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = withHaptic(CeroHaptic.Select) { onSelect(option) })
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(option.labelRes),
-                    style = CeroTheme.type.secondary.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = if (isSelected) colors.background else colors.textSecondary,
-                )
-            }
-        }
-    }
+    SegmentedPills(
+        options = Appearance.entries,
+        selected = selected,
+        onSelect = onSelect,
+        label = { stringResource(it.labelRes) },
+        itemHeight = 28.dp,
+        itemPadding = 12.dp,
+        outerPadding = 3.dp,
+        spacing = 2.dp,
+    )
 }
 
 private val Appearance.labelRes: Int
@@ -311,6 +307,8 @@ private fun RowValue(text: String) {
 private fun Chevron() {
     CeroIcon(icon = R.drawable.ic_chevron_right, size = 16.dp, tint = CeroTheme.colors.textSecondary)
 }
+
+private const val SETTINGS_INTRO_MILLIS = 900L
 
 @Preview(showBackground = true, backgroundColor = 0xFF1A1B1A, widthDp = 390, heightDp = 844)
 @Composable

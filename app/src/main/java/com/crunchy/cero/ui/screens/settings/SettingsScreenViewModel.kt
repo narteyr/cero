@@ -14,7 +14,8 @@ import com.crunchy.cero.services.BalanceService
 import com.crunchy.cero.services.UserService
 import com.crunchy.cero.services.payments.PaymentApps
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,7 +39,7 @@ sealed interface DeleteAccountDialog {
 data class SettingsUiState(
     val displayName: String,
     val username: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
     val connectedPaymentCount: Int,
     val appearance: Appearance,
     val currency: String,
@@ -52,7 +53,7 @@ data class SettingsUiState(
 val SampleSettingsUiState = SettingsUiState(
     displayName = "Richmond",
     username = "richmond",
-    avatar = AvatarAnimal.Fox,
+    avatar = UserAvatar(AvatarAnimal.Fox),
     connectedPaymentCount = 1,
     appearance = Appearance.Dark,
     currency = "USD",
@@ -96,7 +97,7 @@ class SettingsScreenViewModel @Inject constructor(
         SettingsUiState(
             displayName = user?.userName.orEmpty(),
             username = user?.userName.orEmpty(),
-            avatar = user?.avatarAnimal ?: AvatarAnimal.Fox,
+            avatar = user?.userAvatar ?: UserAvatar(AvatarAnimal.Fox),
             connectedPaymentCount = connected,
             appearance = appearance,
             currency = home,

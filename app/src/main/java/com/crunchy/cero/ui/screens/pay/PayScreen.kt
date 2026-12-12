@@ -1,5 +1,6 @@
 package com.crunchy.cero.ui.screens.pay
 
+import com.crunchy.cero.ui.components.SelectionMark
 import com.crunchy.cero.ui.components.CeroHaptic
 import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.foundation.background
@@ -312,28 +313,6 @@ private fun PayMethodRow(
         trailing = { SelectionMark(selected) },
     ) {
         TitleSubtitle(title = method.name, subtitle = subtitle)
-    }
-}
-
-@Composable
-private fun SelectionMark(selected: Boolean) {
-    val colors = CeroTheme.colors
-    if (selected) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(colors.accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            CeroIcon(icon = R.drawable.ic_check, size = 14.dp, tint = colors.onAccent)
-        }
-    } else {
-        Box(
-            Modifier
-                .size(24.dp)
-                .border(1.5.dp, colors.borderStrong, CircleShape),
-        )
     }
 }
 

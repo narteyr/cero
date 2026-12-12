@@ -1,5 +1,21 @@
 package com.crunchy.cero.ui.screens.group
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
+import com.crunchy.cero.ui.components.riseIn
+import com.crunchy.cero.ui.components.skeleton
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -147,6 +163,25 @@ fun GroupContent(
     onActivity: () -> Unit = {},
 ) {
     val colors = CeroTheme.colors
+    var introPlayed by rememberSaveable { mutableStateOf(false) }
+    var listShown by remember { mutableStateOf(false) }
+    LaunchedEffect(state.isLoaded) {
+        if (state.isLoaded) {
+            delay(GROUP_INTRO_MILLIS)
+            listShown = true
+            introPlayed = true
+        }
+    }
+    var rowIndex = 0
+    @Composable
+    fun Modifier.rowEntrance(): Modifier {
+        val index = rowIndex++
+        val animateIn = remember { !introPlayed || listShown }
+        return riseIn(
+            delayMillis = if (listShown) 0L else GROUP_ROWS_DELAY_MILLIS + index * GROUP_ROW_STAGGER_MILLIS,
+            enabled = animateIn,
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -163,11 +198,13 @@ fun GroupContent(
             GroupHeader(
                 name = state.name,
                 memberCount = state.members.size,
+                loading = !state.isLoaded,
                 onBack = onBack,
                 onScanReceipt = onScanReceipt,
             )
             GroupDial(
                 state = state,
+                loading = !state.isLoaded,
                 modifier = Modifier
                     .padding(top = 14.dp)
                     .align(Alignment.CenterHorizontally),
@@ -178,8 +215,18 @@ fun GroupContent(
                     .padding(top = 14.dp)
                     .height(34.dp),
             )
+            if (!state.isLoaded) {
+                repeat(2) { GroupRowSkeleton(widthFraction = if (it == 0) 1f else 0.8f) }
+            }
             state.settlements.forEach { settlement ->
-                SettlementRow(settlement = settlement, currency = state.currency, onClick = { onSettle(settlement) })
+                key(settlement.id) {
+                    SettlementRow(
+                        settlement = settlement,
+                        currency = state.currency,
+                        onClick = { onSettle(settlement) },
+                        modifier = Modifier.rowEntrance(),
+                    )
+                }
             }
             SectionHeader(
                 title = stringResource(R.string.group_expenses),
@@ -187,14 +234,26 @@ fun GroupContent(
                     .padding(top = Spacing.md)
                     .height(34.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.group_total, formatCents(state.totalSpentCents, state.currency)),
-                    style = CeroTheme.type.secondary,
-                    color = colors.textSecondary,
-                )
+                if (state.isLoaded) {
+                    Text(
+                        text = stringResource(R.string.group_total, formatCents(state.totalSpentCents, state.currency)),
+                        style = CeroTheme.type.secondary,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+            if (!state.isLoaded) {
+                listOf(1f, 0.85f, 0.92f).forEach { GroupRowSkeleton(widthFraction = it, height = 68.dp, tile = true) }
             }
             state.expenses.forEach { expense ->
-                ExpenseRow(expense = expense, currency = state.currency, onClick = { onOpenExpense(expense) })
+                key(expense.id) {
+                    ExpenseRow(
+                        expense = expense,
+                        currency = state.currency,
+                        onClick = { onOpenExpense(expense) },
+                        modifier = Modifier.rowEntrance(),
+                    )
+                }
             }
             if (state.payments.isNotEmpty()) {
                 SectionHeader(
@@ -204,20 +263,31 @@ fun GroupContent(
                         .height(34.dp),
                 )
                 state.payments.forEach { payment ->
-                    PaymentRow(payment = payment, currency = state.currency, onClick = { onOpenPayment(payment) })
+                    key(payment.id) {
+                        PaymentRow(
+                            payment = payment,
+                            currency = state.currency,
+                            onClick = { onOpenPayment(payment) },
+                            modifier = Modifier.rowEntrance(),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(TabBarClearance + Spacing.xxl))
         }
-        state.undo?.let { undo ->
-            UndoBar(
-                undo = undo,
-                onUndo = onUndo,
-                onTimeout = onUndoTimeout,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = TabBarClearance),
-            )
+        var lastUndo by remember { mutableStateOf(state.undo) }
+        if (state.undo != null) lastUndo = state.undo
+        AnimatedVisibility(
+            visible = state.undo != null,
+            enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it / 2 } + fadeIn(tween(180)),
+            exit = slideOutVertically(tween(200)) { it / 2 } + fadeOut(tween(160)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = TabBarClearance),
+        ) {
+            lastUndo?.let { undo ->
+                UndoBar(undo = undo, onUndo = onUndo, onTimeout = onUndoTimeout)
+            }
         }
         CeroTabBar(
             selected = CeroTab.Home,
@@ -238,6 +308,7 @@ fun GroupContent(
 private fun GroupHeader(
     name: String,
     memberCount: Int,
+    loading: Boolean,
     onBack: () -> Unit,
     onScanReceipt: () -> Unit,
 ) {
@@ -257,18 +328,23 @@ private fun GroupHeader(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                text = name,
-                style = CeroTheme.type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.3).sp),
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = pluralStringResource(R.plurals.group_people_count, memberCount, memberCount),
-                style = CeroTheme.type.secondary.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = colors.textSecondary,
-            )
+            if (loading) {
+                Box(Modifier.padding(vertical = 3.dp).size(width = 120.dp, height = 18.dp).skeleton(CircleShape))
+                Box(Modifier.padding(vertical = 2.dp).size(width = 64.dp, height = 12.dp).skeleton(CircleShape))
+            } else {
+                Text(
+                    text = name,
+                    style = CeroTheme.type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.3).sp),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = pluralStringResource(R.plurals.group_people_count, memberCount, memberCount),
+                    style = CeroTheme.type.secondary.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    color = colors.textSecondary,
+                )
+            }
         }
         CircleIconButton(
             icon = R.drawable.ic_group_scan,
@@ -281,7 +357,7 @@ private fun GroupHeader(
 private data class DialSegment(val amountCents: Long, val color: Color)
 
 @Composable
-private fun GroupDial(state: GroupUiState, modifier: Modifier = Modifier) {
+private fun GroupDial(state: GroupUiState, loading: Boolean, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
     val memberColor = if (colors.isDark) colors.textPrimary else Color.White
     val segments = listOf(DialSegment(abs(state.netCents), colors.accent)) +
@@ -306,7 +382,14 @@ private fun GroupDial(state: GroupUiState, modifier: Modifier = Modifier) {
             if (colors.dialBand.alpha > 0f) {
                 drawCircle(colors.dialBand, radius = 72f * unit, style = Stroke(18f * unit))
             }
-            drawGroupSegments(segments, unit)
+            if (!loading) drawGroupSegments(segments, unit)
+        }
+        if (loading) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(width = 64.dp, height = 8.dp).skeleton(CircleShape))
+                Box(Modifier.size(width = 96.dp, height = 30.dp).skeleton(RoundedCornerShape(10.dp)))
+            }
+            return@Box
         }
         Column(
             modifier = Modifier.width(116.dp),
@@ -384,7 +467,7 @@ private fun DrawScope.drawGroupSegments(segments: List<DialSegment>, unit: Float
 }
 
 @Composable
-private fun SettlementRow(settlement: GroupSettlement, currency: String, onClick: () -> Unit) {
+private fun SettlementRow(settlement: GroupSettlement, currency: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
     val text = when {
         settlement.to.isYou -> stringResource(R.string.group_owes_you, settlement.from.name)
@@ -393,6 +476,7 @@ private fun SettlementRow(settlement: GroupSettlement, currency: String, onClick
     }
     ListRow(
         onClick = onClick,
+        modifier = modifier,
         leading = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Avatar(animal = settlement.from.avatar, size = Sizes.avatarList)
@@ -419,7 +503,7 @@ private fun SettlementRow(settlement: GroupSettlement, currency: String, onClick
 }
 
 @Composable
-private fun ExpenseRow(expense: GroupExpense, currency: String, onClick: () -> Unit) {
+private fun ExpenseRow(expense: GroupExpense, currency: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
     val subtitle = if (expense.paidBy.isYou) {
         stringResource(R.string.group_expense_you_paid, expense.splitCount)
@@ -434,6 +518,7 @@ private fun ExpenseRow(expense: GroupExpense, currency: String, onClick: () -> U
     ListRow(
         height = 68.dp,
         onClick = onClick,
+        modifier = modifier,
         leading = { CategoryTile(category = expense.category) },
         trailing = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -455,6 +540,31 @@ private fun ExpenseRow(expense: GroupExpense, currency: String, onClick: () -> U
 }
 
 private val TabBarClearance = 90.dp
+private const val GROUP_INTRO_MILLIS = 900L
+private const val GROUP_ROWS_DELAY_MILLIS = 80L
+private const val GROUP_ROW_STAGGER_MILLIS = 50L
+
+@Composable
+private fun GroupRowSkeleton(widthFraction: Float, height: Dp = 62.dp, tile: Boolean = false) {
+    val colors = CeroTheme.colors
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = Sizes.hairline, color = colors.hairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height - Sizes.hairline),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(Sizes.avatarList).skeleton(if (tile) RoundedCornerShape(12.dp) else CircleShape))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.fillMaxWidth(0.5f * widthFraction).height(12.dp).skeleton(CircleShape))
+                Box(Modifier.fillMaxWidth(0.72f * widthFraction).height(10.dp).skeleton(CircleShape))
+            }
+            Box(Modifier.size(width = 64.dp, height = 14.dp).skeleton(CircleShape))
+        }
+    }
+}
 
 @Preview(showBackground = true, backgroundColor = 0xFF1A1B1A, widthDp = 390, heightDp = 844)
 @Composable
@@ -469,11 +579,12 @@ private fun GroupLightPreview() {
 }
 
 @Composable
-private fun PaymentRow(payment: GroupPayment, currency: String, onClick: () -> Unit) {
+private fun PaymentRow(payment: GroupPayment, currency: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
     ListRow(
         height = 56.dp,
         onClick = onClick,
+        modifier = modifier,
         leading = {
             Avatar(animal = payment.from.avatar, size = Sizes.avatarList)
         },

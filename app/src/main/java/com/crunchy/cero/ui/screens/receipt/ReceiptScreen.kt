@@ -413,20 +413,8 @@ private fun ReceiptBody(
             onEditService = onEditExtras,
             onEditTotal = onEditTotal,
         )
-        sendHint(state)?.let { hint ->
-            Text(
-                text = stringResource(hint),
-                style = CeroTheme.type.secondary,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.screenMargin)
-                    .padding(top = Spacing.sm),
-            )
-        }
         PrimaryButton(
-            text = stringResource(R.string.receipt_send_split, state.groupName),
+            text = stringResource(sendHint(state) ?: R.string.receipt_send_split),
             onClick = onSendSplit,
             enabled = state.canSend,
             modifier = Modifier

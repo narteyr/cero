@@ -57,7 +57,7 @@ class ReceiptModelFixtureTest {
 
     @Test
     fun allFixturesAreLoaded() {
-        assertEquals(25, fixtures.size)
+        assertEquals(26, fixtures.size)
     }
 
     @Test

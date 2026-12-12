@@ -7,4 +7,5 @@
         <item quantity="one">across %1$d balance</item>
         <item quantity="other">across %1$d balances</item>
     </plurals>
+    <string name="home_find_friends">Find friends</string>
 </resources>

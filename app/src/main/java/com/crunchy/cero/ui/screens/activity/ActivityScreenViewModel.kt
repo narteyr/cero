@@ -10,7 +10,8 @@ import com.crunchy.cero.data.repository.UserRepository
 import com.crunchy.cero.di.ApplicationScope
 import com.crunchy.cero.services.UserService
 import com.crunchy.cero.services.category.CategoryResolver
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,7 +64,7 @@ class ActivityScreenViewModel @Inject constructor(
     ) { activity, users, seen ->
         val myId = activity.me?.id
         val people = users.associate { user ->
-            user.id to ActivityPerson(user.id, user.userName, user.avatarAnimal, isYou = user.id == myId)
+            user.id to ActivityPerson(user.id, user.userName, user.userAvatar, isYou = user.id == myId)
         }
         val entries = activity.rows.mapNotNull { row ->
             ActivityFeed.entry(row, people, categoryResolver.stored(row.category))

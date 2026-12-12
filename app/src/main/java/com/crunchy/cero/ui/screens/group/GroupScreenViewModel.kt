@@ -18,7 +18,8 @@ import com.crunchy.cero.services.category.CategoryResolver
 import com.crunchy.cero.ui.category.ExpenseCategory
 import com.crunchy.cero.ui.category.KeywordClassifier
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -35,7 +36,7 @@ import kotlinx.coroutines.launch
 data class GroupMember(
     val id: String,
     val name: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
     val isYou: Boolean = false,
 )
 
@@ -102,6 +103,7 @@ data class GroupUiState(
     val undo: GroupUndo? = null,
     val payments: List<GroupPayment> = emptyList(),
     val currency: String = DEFAULT_CURRENCY,
+    val isLoaded: Boolean = true,
 ) {
     val netCents: Long
         get() = settlements.sumOf {
@@ -115,9 +117,9 @@ data class GroupUiState(
     val totalSpentCents: Long get() = expenses.sumOf { it.totalCents }
 }
 
-private val You = GroupMember("me", "You", AvatarAnimal.Fox, isYou = true)
-private val Ama = GroupMember("ama", "Ama", AvatarAnimal.Cat)
-private val Yaw = GroupMember("yaw", "Yaw", AvatarAnimal.Bear)
+private val You = GroupMember("me", "You", UserAvatar(AvatarAnimal.Fox), isYou = true)
+private val Ama = GroupMember("ama", "Ama", UserAvatar(AvatarAnimal.Cat))
+private val Yaw = GroupMember("yaw", "Yaw", UserAvatar(AvatarAnimal.Bear))
 
 val SampleGroupUiState = GroupUiState(
     id = "lisbon",
@@ -187,7 +189,7 @@ class GroupScreenViewModel @AssistedInject constructor(
         fun User.toMember() = GroupMember(
             id = id,
             name = userName,
-            avatar = avatarAnimal,
+            avatar = userAvatar,
             isYou = id == myId,
         )
         val people = ledger.users.associate { it.id to it.toMember() }
@@ -247,7 +249,7 @@ class GroupScreenViewModel @AssistedInject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = GroupUiState(id = groupId, name = "", members = emptyList(), settlements = emptyList(), expenses = emptyList()),
+        initialValue = GroupUiState(id = groupId, name = "", members = emptyList(), settlements = emptyList(), expenses = emptyList(), isLoaded = false),
     )
 
     init {

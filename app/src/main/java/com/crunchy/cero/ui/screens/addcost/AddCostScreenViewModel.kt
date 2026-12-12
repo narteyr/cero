@@ -19,7 +19,8 @@ import com.crunchy.cero.services.UserService
 import com.crunchy.cero.services.category.CategoryResolver
 import com.crunchy.cero.ui.category.ExpenseCategory
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import com.crunchy.cero.ui.screens.receipt.ReceiptHandoff
 import com.crunchy.cero.ui.screens.receipt.ReceiptResult
 import dagger.assisted.Assisted
@@ -53,7 +54,7 @@ data class CostMember(
     val id: String,
     val name: String,
     val username: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
     val isYou: Boolean = false,
 )
 
@@ -61,7 +62,7 @@ data class GroupOption(
     val groupId: String,
     val title: String,
     val memberNames: List<String> = emptyList(),
-    val friendAvatar: AvatarAnimal? = null,
+    val friendAvatar: UserAvatar? = null,
 ) {
     val isFriend: Boolean get() = friendAvatar != null
 }
@@ -133,9 +134,9 @@ val SampleAddCostUiState = AddCostUiState(
     payerId = "me",
     splitMode = SplitMode.Equally,
     members = listOf(
-        CostMember("me", "Richmond", "richmond", AvatarAnimal.Fox, isYou = true),
-        CostMember("ama", "Ama", "ama.o", AvatarAnimal.Cat),
-        CostMember("yaw", "Yaw", "yaw", AvatarAnimal.Bear),
+        CostMember("me", "Richmond", "richmond", UserAvatar(AvatarAnimal.Fox), isYou = true),
+        CostMember("ama", "Ama", "ama.o", UserAvatar(AvatarAnimal.Cat)),
+        CostMember("yaw", "Yaw", "yaw", UserAvatar(AvatarAnimal.Bear)),
     ),
     includedIds = setOf("me", "ama", "yaw"),
     customSharesCents = mapOf("me" to 5_400L, "ama" to 4_800L, "yaw" to 4_200L),
@@ -227,7 +228,7 @@ class AddCostScreenViewModel @AssistedInject constructor(
             GroupOption(
                 groupId = groupService.directGroupId(myId, friend.id),
                 title = friend.userName,
-                friendAvatar = friend.avatarAnimal,
+                friendAvatar = friend.userAvatar,
             )
         }
         groupOptions + friendOptions
@@ -266,7 +267,7 @@ class AddCostScreenViewModel @AssistedInject constructor(
                     id = user.id,
                     name = user.userName,
                     username = user.userName,
-                    avatar = user.avatarAnimal,
+                    avatar = user.userAvatar,
                     isYou = user.id == me?.id,
                 )
             }

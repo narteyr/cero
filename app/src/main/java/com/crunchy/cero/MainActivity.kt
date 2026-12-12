@@ -1,5 +1,8 @@
 package com.crunchy.cero
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import com.crunchy.cero.ui.components.LocalSharedTransitionScope
 import androidx.compose.foundation.background
 import com.crunchy.cero.navigation.predictivePopTransition
 import com.crunchy.cero.navigation.popTransition
@@ -78,6 +81,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.crunchy.cero.services.sync.AutoSync
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import com.crunchy.cero.services.AvatarPhotoStore
+import com.crunchy.cero.ui.components.LocalAvatarPhotos
 import android.graphics.Color
 import androidx.activity.SystemBarStyle
 import androidx.compose.runtime.DisposableEffect
@@ -89,6 +94,7 @@ import com.crunchy.cero.data.local.AppearancePreferences
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appearancePreferences: AppearancePreferences
+    @Inject lateinit var avatarPhotoStore: AvatarPhotoStore
     @Inject lateinit var activityBadge: ActivityBadge
     @Inject lateinit var autoSync: AutoSync
 
@@ -112,7 +118,7 @@ class MainActivity : ComponentActivity() {
             }
             val hasNewActivity by activityBadge.hasNew.collectAsStateWithLifecycle(false)
             CeroTheme(darkTheme = darkTheme) {
-                CompositionLocalProvider(LocalHasNewActivity provides hasNewActivity) {
+                CompositionLocalProvider(LocalHasNewActivity provides hasNewActivity, LocalAvatarPhotos provides avatarPhotoStore) {
                     NavGraph(modifier = Modifier.fillMaxSize())
                 }
             }
@@ -152,177 +158,183 @@ fun NavGraph(modifier: Modifier, sessionViewModel: SessionViewModel = hiltViewMo
 
 private const val SPLASH_MIN_MILLIS = 1100L
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AppNavDisplay(modifier: Modifier, backStack: NavBackStack<NavKey>) {
-    NavDisplay(
-        modifier = modifier.background(CeroTheme.colors.background),
-        transitionSpec = pushTransition(),
-        popTransitionSpec = popTransition(),
-        predictivePopTransitionSpec = predictivePopTransition(),
-        backStack = backStack,
-        onBack = { backStack.removeLastOrNull()},
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
-        entryProvider = entryProvider {
+    SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            NavDisplay(
+                modifier = modifier.background(CeroTheme.colors.background),
+                sharedTransitionScope = this@SharedTransitionLayout,
+                transitionSpec = pushTransition(),
+                popTransitionSpec = popTransition(),
+                predictivePopTransitionSpec = predictivePopTransition(),
+                backStack = backStack,
+                onBack = { backStack.removeLastOrNull()},
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(),
+                ),
+                entryProvider = entryProvider {
 
-            entry <AuthenticationScreenRoute> {
-                AuthenticationScreen(modifier = Modifier.fillMaxSize())
-            }
+                    entry <AuthenticationScreenRoute> {
+                        AuthenticationScreen(modifier = Modifier.fillMaxSize())
+                    }
 
-            entry <WelcomeScreenRoute> {
-                WelcomeScreen(modifier = Modifier.fillMaxSize())
-            }
+                    entry <WelcomeScreenRoute> {
+                        WelcomeScreen(modifier = Modifier.fillMaxSize())
+                    }
 
-            entry <UsernameScreenRoute> {
-                UsernameScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { backStack.removeLastOrNull() },
-                    onCreateAccount = { backStack.add(HomeScreenRoute) },
-                )
-            }
+                    entry <UsernameScreenRoute> {
+                        UsernameScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { backStack.removeLastOrNull() },
+                            onCreateAccount = { backStack.add(HomeScreenRoute) },
+                        )
+                    }
 
-            entry <HomeScreenRoute> {
-                HomeScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onAddCost = { backStack.add(AddCostScreenRoute()) },
-                    onAddFriend = { backStack.add(AddFriendScreenRoute) },
-                    onActivity = { backStack.showActivity() },
-                    onNewGroup = { backStack.add(CreateGroupScreenRoute) },
-                    onOpenSettings = { backStack.add(SettingsScreenRoute) },
-                    onOpenBalance = { balance ->
-                        if (balance.groupId.isNotEmpty()) backStack.add(GroupScreenRoute(balance.groupId))
-                    },
-                )
-            }
+                    entry <HomeScreenRoute> {
+                        HomeScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onAddCost = { backStack.add(AddCostScreenRoute()) },
+                            onAddFriend = { backStack.add(AddFriendScreenRoute) },
+                            onActivity = { backStack.showActivity() },
+                            onNewGroup = { backStack.add(CreateGroupScreenRoute) },
+                            onOpenSettings = { backStack.add(SettingsScreenRoute) },
+                            onOpenBalance = { balance ->
+                                if (balance.groupId.isNotEmpty()) backStack.add(GroupScreenRoute(balance.groupId))
+                            },
+                        )
+                    }
 
-            entry <SettingsScreenRoute> {
-                SettingsScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { backStack.removeLastOrNull() },
-                    onEditProfile = { backStack.add(EditAvatarScreenRoute) },
-                    onPaymentMethods = { backStack.add(PaymentMethodsScreenRoute) },
-                    onHome = { backStack.popUpTo(HomeScreenRoute) },
-                    onFriends = { backStack.add(AddFriendScreenRoute) },
-                    onActivity = { backStack.showActivity() },
-                    onAddCost = { backStack.add(AddCostScreenRoute()) },
-                )
-            }
+                    entry <SettingsScreenRoute> {
+                        SettingsScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { backStack.removeLastOrNull() },
+                            onEditProfile = { backStack.add(EditAvatarScreenRoute) },
+                            onPaymentMethods = { backStack.add(PaymentMethodsScreenRoute) },
+                            onHome = { backStack.popUpTo(HomeScreenRoute) },
+                            onFriends = { backStack.add(AddFriendScreenRoute) },
+                            onActivity = { backStack.showActivity() },
+                            onAddCost = { backStack.add(AddCostScreenRoute()) },
+                        )
+                    }
 
-            entry <EditAvatarScreenRoute> {
-                EditAvatarScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onClose = { backStack.removeLastOrNull() },
-                    onSave = { backStack.removeLastOrNull() },
-                )
-            }
+                    entry <EditAvatarScreenRoute> {
+                        EditAvatarScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onClose = { backStack.removeLastOrNull() },
+                            onSave = { backStack.removeLastOrNull() },
+                        )
+                    }
 
-            entry <PaymentMethodsScreenRoute> {
-                PaymentMethodsScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { backStack.removeLastOrNull() },
-                )
-            }
+                    entry <PaymentMethodsScreenRoute> {
+                        PaymentMethodsScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
 
-            entry <AddCostScreenRoute> { route ->
-                AddCostScreen(
-                    groupId = route.groupId,
-                    expenseId = route.expenseId,
-                    modifier = Modifier.fillMaxSize(),
-                    onClose = { backStack.removeLastOrNull() },
-                    onScanReceipt = { groupId -> backStack.add(ReceiptScreenRoute(groupId)) },
-                    onAddCost = { backStack.popWhileTop { it is AddCostScreenRoute } },
-                )
-            }
+                    entry <AddCostScreenRoute> { route ->
+                        AddCostScreen(
+                            groupId = route.groupId,
+                            expenseId = route.expenseId,
+                            modifier = Modifier.fillMaxSize(),
+                            onClose = { backStack.removeLastOrNull() },
+                            onScanReceipt = { groupId -> backStack.add(ReceiptScreenRoute(groupId)) },
+                            onAddCost = { backStack.popWhileTop { it is AddCostScreenRoute } },
+                        )
+                    }
 
-            entry <ReceiptScreenRoute> { route ->
-                ReceiptScreen(
-                    groupId = route.groupId,
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { backStack.removeLastOrNull() },
-                    onSendSplit = {
-                        backStack.removeLastOrNull()
-                        if (backStack.lastOrNull() !is AddCostScreenRoute) backStack.add(AddCostScreenRoute(route.groupId))
-                    },
-                )
-            }
+                    entry <ReceiptScreenRoute> { route ->
+                        ReceiptScreen(
+                            groupId = route.groupId,
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { backStack.removeLastOrNull() },
+                            onSendSplit = {
+                                backStack.removeLastOrNull()
+                                if (backStack.lastOrNull() !is AddCostScreenRoute) backStack.add(AddCostScreenRoute(route.groupId))
+                            },
+                        )
+                    }
 
-            entry <PayScreenRoute> { route ->
-                PayScreen(
-                    groupId = route.groupId,
-                    payeeId = route.payeeId,
-                    amountCents = route.amountCents,
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { backStack.removeLastOrNull() },
-                    onContinue = { method ->
-                        backStack.add(PayConfirmScreenRoute(route.groupId, route.payeeId, route.amountCents, method.name))
-                    },
-                )
-            }
+                    entry <PayScreenRoute> { route ->
+                        PayScreen(
+                            groupId = route.groupId,
+                            payeeId = route.payeeId,
+                            amountCents = route.amountCents,
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { backStack.removeLastOrNull() },
+                            onContinue = { method ->
+                                backStack.add(PayConfirmScreenRoute(route.groupId, route.payeeId, route.amountCents, method.name))
+                            },
+                        )
+                    }
 
-            entry <PayConfirmScreenRoute> { route ->
-                PayConfirmScreen(
-                    route = route,
-                    modifier = Modifier.fillMaxSize(),
-                    onClose = { backStack.removeLastOrNull() },
-                    onDone = { backStack.popUpTo(HomeScreenRoute) },
-                    onTryAnotherWay = { backStack.removeLastOrNull() },
-                )
-            }
+                    entry <PayConfirmScreenRoute> { route ->
+                        PayConfirmScreen(
+                            route = route,
+                            modifier = Modifier.fillMaxSize(),
+                            onClose = { backStack.removeLastOrNull() },
+                            onDone = { backStack.popUpTo(HomeScreenRoute) },
+                            onTryAnotherWay = { backStack.removeLastOrNull() },
+                        )
+                    }
 
-            entry <AddFriendScreenRoute> {
-                AddFriendScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { backStack.removeLastOrNull() },
-                )
-            }
+                    entry <AddFriendScreenRoute> {
+                        AddFriendScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
 
-            entry <CreateGroupScreenRoute> {
-                CreateGroupScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onClose = { backStack.removeLastOrNull() },
-                    onAddByUsername = { backStack.add(AddFriendScreenRoute) },
-                    onCreate = { backStack.removeLastOrNull() },
-                )
-            }
+                    entry <CreateGroupScreenRoute> {
+                        CreateGroupScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onClose = { backStack.removeLastOrNull() },
+                            onAddByUsername = { backStack.add(AddFriendScreenRoute) },
+                            onCreate = { backStack.removeLastOrNull() },
+                        )
+                    }
 
-            entry <GroupScreenRoute> { route ->
-                GroupScreen(
-                    groupId = route.groupId,
-                    openExpenseId = route.expenseId,
-                    modifier = Modifier.fillMaxSize(),
-                    onBack = { backStack.removeLastOrNull() },
-                    onSettle = { settlement ->
-                        if (settlement.from.isYou) {
-                            backStack.add(PayScreenRoute(route.groupId, settlement.to.id, settlement.amountCents))
-                        }
-                    },
-                    onAddCost = { backStack.add(AddCostScreenRoute(route.groupId)) },
-                    onEditExpense = { expenseId -> backStack.add(AddCostScreenRoute(route.groupId, expenseId)) },
-                    onScanReceipt = { backStack.add(ReceiptScreenRoute(route.groupId)) },
-                    onHome = { backStack.popUpTo(HomeScreenRoute) },
-                    onFriends = { backStack.add(AddFriendScreenRoute) },
-                    onActivity = { backStack.showActivity() },
-                )
-            }
+                    entry <GroupScreenRoute> { route ->
+                        GroupScreen(
+                            groupId = route.groupId,
+                            openExpenseId = route.expenseId,
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = { backStack.removeLastOrNull() },
+                            onSettle = { settlement ->
+                                if (settlement.from.isYou) {
+                                    backStack.add(PayScreenRoute(route.groupId, settlement.to.id, settlement.amountCents))
+                                }
+                            },
+                            onAddCost = { backStack.add(AddCostScreenRoute(route.groupId)) },
+                            onEditExpense = { expenseId -> backStack.add(AddCostScreenRoute(route.groupId, expenseId)) },
+                            onScanReceipt = { backStack.add(ReceiptScreenRoute(route.groupId)) },
+                            onHome = { backStack.popUpTo(HomeScreenRoute) },
+                            onFriends = { backStack.add(AddFriendScreenRoute) },
+                            onActivity = { backStack.showActivity() },
+                        )
+                    }
 
-            entry <ActivityScreenRoute> {
-                ActivityScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onOpenEntry = { entry ->
-                        val expenseId = (entry as? ActivityEntry.Expense)
-                            ?.takeIf { it.change != ActivityChange.Deleted }
-                            ?.id
-                        backStack.add(GroupScreenRoute(entry.groupId, expenseId))
-                    },
-                    onHome = { backStack.popUpTo(HomeScreenRoute) },
-                    onFriends = { backStack.add(AddFriendScreenRoute) },
-                    onAddCost = { backStack.add(AddCostScreenRoute()) },
-                )
-            }
+                    entry <ActivityScreenRoute> {
+                        ActivityScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            onOpenEntry = { entry ->
+                                val expenseId = (entry as? ActivityEntry.Expense)
+                                    ?.takeIf { it.change != ActivityChange.Deleted }
+                                    ?.id
+                                backStack.add(GroupScreenRoute(entry.groupId, expenseId))
+                            },
+                            onHome = { backStack.popUpTo(HomeScreenRoute) },
+                            onFriends = { backStack.add(AddFriendScreenRoute) },
+                            onAddCost = { backStack.add(AddCostScreenRoute()) },
+                        )
+                    }
+                }
+            )
         }
-    )
+    }
 }
 
 private fun NavBackStack<NavKey>.showActivity() {

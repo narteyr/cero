@@ -21,7 +21,12 @@ RUNNER="$PKG.test/androidx.test.runner.AndroidJUnitRunner"
 TEST=com.crunchy.cero.ai.ReceiptBatchExport
 
 adb shell rm -rf "$REMOTE"
-adb shell am instrument -w -e class "$TEST" "$RUNNER" > /dev/null
+for attempt in 1 2 3 4 5; do
+  adb shell am instrument -w -e class "$TEST" "$RUNNER" > /dev/null
+  if adb shell ls "$REMOTE/in" > /dev/null 2>&1; then break; fi
+  if [ "$attempt" = 5 ]; then echo "the app did not create $REMOTE/in" >&2; exit 1; fi
+  sleep 2
+done
 for image in "$IMAGES"/*; do
   lower=$(printf '%s' "$image" | tr '[:upper:]' '[:lower:]')
   case "$lower" in

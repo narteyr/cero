@@ -32,6 +32,8 @@ class UserRepository @Inject constructor(
 
     suspend fun findByUserName(userName: String): User? = usersApi.findByUserName(userName)
 
+    suspend fun allIds(): List<String> = userDao.allIds()
+
     suspend fun saveAllFromServer(users: List<User>) = userDao.upsertFromServer(users)
 
     suspend fun existingIds(ids: List<String>): Set<String> =

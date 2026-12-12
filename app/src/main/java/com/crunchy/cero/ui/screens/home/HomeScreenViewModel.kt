@@ -16,7 +16,8 @@ import com.crunchy.cero.services.UserService
 import com.crunchy.cero.services.sync.SyncService
 import com.crunchy.cero.services.sync.SyncStatus
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -42,17 +43,18 @@ data class OpenBalance(
     val groupId: String = id,
     val currency: String = DEFAULT_CURRENCY,
     val homeCents: Long? = amountCents,
-    val avatar: AvatarAnimal? = null,
+    val avatar: UserAvatar? = null,
 )
 
 data class HomeUiState(
     val username: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
     val balances: List<OpenBalance>,
     val isRefreshing: Boolean = false,
     val isOffline: Boolean = false,
     @StringRes val syncErrorRes: Int? = null,
     val homeCurrency: String = DEFAULT_CURRENCY,
+    val isLoaded: Boolean = true,
 ) {
     private val open: List<OpenBalance> get() = balances.filter { it.direction != BalanceDirection.Settled }
 
@@ -84,7 +86,7 @@ private data class HomeMoney(
 
 val SampleHomeUiState = HomeUiState(
     username = "richmond",
-    avatar = AvatarAnimal.Fox,
+    avatar = UserAvatar(AvatarAnimal.Fox),
     balances = listOf(
         OpenBalance("lisbon", "Lisbon trip", "", 9_600, BalanceDirection.OwesYou, isGroup = true, memberNames = listOf("Ama", "Yaw")),
         OpenBalance("kofi", "Kofi", "@kofi.m", 3_000, BalanceDirection.OwesYou, isGroup = false),
@@ -177,13 +179,13 @@ class HomeScreenViewModel @Inject constructor(
                 amountCents = abs(net),
                 direction = net.toDirection(),
                 isGroup = false,
-                avatar = friend.avatarAnimal,
+                avatar = friend.userAvatar,
             )
         }
 
         HomeUiState(
             username = me?.userName.orEmpty(),
-            avatar = me?.avatarAnimal ?: AvatarAnimal.Fox,
+            avatar = me?.userAvatar ?: UserAvatar(AvatarAnimal.Fox),
             balances = groupRows + friendRows,
             isRefreshing = refresh.isRefreshing || refresh.isSyncing && groupRows.isEmpty() && friendRows.isEmpty(),
             isOffline = refresh.isOffline,
@@ -193,7 +195,7 @@ class HomeScreenViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = HomeUiState(username = "", avatar = AvatarAnimal.Fox, balances = emptyList()),
+        initialValue = HomeUiState(username = "", avatar = UserAvatar(AvatarAnimal.Fox), balances = emptyList(), isLoaded = false),
     )
 
     fun refresh() {

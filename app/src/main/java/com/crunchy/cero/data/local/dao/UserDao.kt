@@ -41,6 +41,9 @@ interface UserDao {
         }
     }
 
+    @Query("SELECT id FROM Users")
+    suspend fun allIds(): List<String>
+
     @Query("SELECT id FROM Users WHERE id IN (:ids)")
     suspend fun existingIds(ids: List<String>): List<String>
 }

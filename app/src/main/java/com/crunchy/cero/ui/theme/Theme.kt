@@ -1,5 +1,8 @@
 package com.crunchy.cero.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +50,29 @@ fun CeroTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colors = if (darkTheme) DarkCeroColors else LightCeroColors
+    val target = if (darkTheme) DarkCeroColors else LightCeroColors
+    val colors = CeroColors(
+        background = animateColorAsState(target.background, ThemeFade, label = "background").value,
+        surface = animateColorAsState(target.surface, ThemeFade, label = "surface").value,
+        hairline = animateColorAsState(target.hairline, ThemeFade, label = "hairline").value,
+        border = animateColorAsState(target.border, ThemeFade, label = "border").value,
+        borderStrong = animateColorAsState(target.borderStrong, ThemeFade, label = "borderStrong").value,
+        textPrimary = animateColorAsState(target.textPrimary, ThemeFade, label = "textPrimary").value,
+        textSecondary = animateColorAsState(target.textSecondary, ThemeFade, label = "textSecondary").value,
+        textMuted = animateColorAsState(target.textMuted, ThemeFade, label = "textMuted").value,
+        accent = animateColorAsState(target.accent, ThemeFade, label = "accent").value,
+        onAccent = animateColorAsState(target.onAccent, ThemeFade, label = "onAccent").value,
+        accentText = animateColorAsState(target.accentText, ThemeFade, label = "accentText").value,
+        dialTick = animateColorAsState(target.dialTick, ThemeFade, label = "dialTick").value,
+        dialBand = animateColorAsState(target.dialBand, ThemeFade, label = "dialBand").value,
+        error = animateColorAsState(target.error, ThemeFade, label = "error").value,
+        onError = animateColorAsState(target.onError, ThemeFade, label = "onError").value,
+        errorSurface = animateColorAsState(target.errorSurface, ThemeFade, label = "errorSurface").value,
+        errorText = animateColorAsState(target.errorText, ThemeFade, label = "errorText").value,
+        raisedSurface = animateColorAsState(target.raisedSurface, ThemeFade, label = "raisedSurface").value,
+        statusSurface = animateColorAsState(target.statusSurface, ThemeFade, label = "statusSurface").value,
+        isDark = target.isDark,
+    )
 
     CompositionLocalProvider(
         LocalCeroColors provides colors,
@@ -61,6 +86,8 @@ fun CeroTheme(
         )
     }
 }
+
+private val ThemeFade = tween<Color>(durationMillis = 380)
 
 object CeroTheme {
     val colors: CeroColors

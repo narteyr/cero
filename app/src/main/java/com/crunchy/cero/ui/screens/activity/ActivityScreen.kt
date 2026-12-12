@@ -33,6 +33,7 @@ import com.crunchy.cero.R
 import com.crunchy.cero.ui.category.ExpenseCategory
 import com.crunchy.cero.ui.components.Avatar
 import com.crunchy.cero.ui.components.AvatarAnimal
+import com.crunchy.cero.ui.components.UserAvatar
 import com.crunchy.cero.ui.components.CategoryTile
 import com.crunchy.cero.ui.components.CeroTab
 import com.crunchy.cero.ui.components.CeroTabBar
@@ -89,8 +90,18 @@ fun ActivityContent(
             .background(colors.background)
             .safeDrawingPadding(),
     ) {
+        if (state.isEmpty) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ReceiptScanIllustration()
+                Text(stringResource(R.string.no_activity_yet))
+            }
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(horizontal = Spacing.screenMargin),
         ) {
             item(key = "title") {
@@ -100,16 +111,6 @@ fun ActivityContent(
                     color = colors.textPrimary,
                     modifier = Modifier.padding(top = Spacing.lg, bottom = Spacing.sm),
                 )
-            }
-            if (state.isEmpty) {
-                item(key = "empty") {
-                    SpotCard(
-                        title = stringResource(R.string.activity_empty_title),
-                        body = stringResource(R.string.activity_empty_body),
-                        modifier = Modifier.padding(top = Spacing.lg),
-                        illustration = { ReceiptScanIllustration() },
-                    )
-                }
             }
             state.sections.forEach { section ->
                 item(key = "header-${section.day}") {
@@ -274,8 +275,8 @@ private const val SEPARATOR = " · "
 private const val DELETED_ALPHA = 0.55f
 private val TabBarClearance = 90.dp
 
-private val PreviewYou = ActivityPerson("me", "You", AvatarAnimal.Fox, isYou = true)
-private val PreviewAma = ActivityPerson("ama", "Ama", AvatarAnimal.Fox, isYou = false)
+private val PreviewYou = ActivityPerson("me", "You", UserAvatar(AvatarAnimal.Fox), isYou = true)
+private val PreviewAma = ActivityPerson("ama", "Ama", UserAvatar(AvatarAnimal.Fox), isYou = false)
 private val PreviewNow = System.currentTimeMillis()
 
 private val SampleActivityUiState = ActivityUiState(

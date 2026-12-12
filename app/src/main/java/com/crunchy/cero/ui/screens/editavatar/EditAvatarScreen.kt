@@ -40,6 +40,18 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchy.cero.R
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
+import com.crunchy.cero.ui.components.AvatarBackground
 import com.crunchy.cero.ui.components.Avatar
 import com.crunchy.cero.ui.components.AvatarAnimal
 import com.crunchy.cero.ui.components.AvatarFace
@@ -56,20 +68,37 @@ fun EditAvatarScreen(
     modifier: Modifier = Modifier,
     viewModel: EditAvatarScreenViewModel = hiltViewModel(),
     onClose: () -> Unit = {},
-    onTakePhoto: () -> Unit = {},
-    onUpload: () -> Unit = {},
     onSave: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var pendingCameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val uri = pendingCameraUri?.let(Uri::parse)
+        pendingCameraUri = null
+        if (saved && uri != null) viewModel.onPhotoPicked(uri)
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.onPhotoPicked(uri)
+    }
+    val currentOnSave by rememberUpdatedState(onSave)
+    LaunchedEffect(state.isSaved) {
+        if (state.isSaved) currentOnSave()
+    }
     EditAvatarContent(
         state = state,
         modifier = modifier,
         onClose = onClose,
         onSelectAnimal = viewModel::selectAnimal,
         onSelectBackground = viewModel::selectBackground,
-        onTakePhoto = onTakePhoto,
-        onUpload = onUpload,
-        onSave = onSave,
+        onTakePhoto = {
+            val uri = viewModel.newCameraUri()
+            pendingCameraUri = uri.toString()
+            cameraLauncher.launch(uri)
+        },
+        onUpload = {
+            galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        onSave = viewModel::save,
     )
 }
 
@@ -107,13 +136,13 @@ fun EditAvatarContent(
             )
             SectionLabel(stringResource(R.string.edit_avatar_pick_animal), Modifier.padding(top = 18.dp))
             AnimalGrid(
-                selected = state.animal,
+                selected = state.animal.takeUnless { state.usePhoto },
                 onSelect = onSelectAnimal,
                 modifier = Modifier.padding(top = 6.dp),
             )
             SectionLabel(stringResource(R.string.edit_avatar_background), Modifier.padding(top = Spacing.lg))
             BackgroundSwatches(
-                selected = state.background,
+                selected = state.background.takeUnless { state.usePhoto },
                 onSelect = onSelectBackground,
                 modifier = Modifier.padding(top = Spacing.xs),
             )
@@ -121,7 +150,7 @@ fun EditAvatarContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = Spacing.lg),
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PhotoButton(
@@ -137,10 +166,23 @@ fun EditAvatarContent(
                     modifier = Modifier.weight(1f),
                 )
             }
+            val errorRes = state.errorRes
+            Text(
+                text = when {
+                    errorRes != null -> stringResource(errorRes)
+                    state.isPreparingPhoto -> stringResource(R.string.edit_avatar_preparing)
+                    state.usePhoto -> stringResource(R.string.edit_avatar_photo_hint)
+                    else -> ""
+                },
+                style = CeroTheme.type.secondary,
+                color = if (errorRes != null) colors.errorText else colors.textSecondary,
+                modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.lg),
+            )
         }
         PrimaryButton(
-            text = stringResource(R.string.edit_avatar_save),
+            text = stringResource(if (state.isSaving) R.string.edit_avatar_saving else R.string.edit_avatar_save),
             onClick = onSave,
+            enabled = !state.isSaving && !state.isPreparingPhoto,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.bottomBarMargin)
@@ -176,7 +218,19 @@ private fun AvatarPreview(state: EditAvatarUiState, modifier: Modifier = Modifie
             .padding(6.dp)
             .semantics { contentDescription = description },
     ) {
-        AvatarFace(animal = state.animal, background = state.background.color, size = 120.dp)
+        val newPhoto = state.newPhoto
+        when {
+            state.usePhoto && newPhoto != null -> Image(
+                bitmap = newPhoto,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(CircleShape),
+            )
+            state.usePhoto -> Avatar(animal = state.previewAvatar, size = 120.dp)
+            else -> AvatarFace(animal = state.animal, background = state.background.color, size = 120.dp)
+        }
     }
 }
 
@@ -194,7 +248,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun AnimalGrid(
-    selected: AvatarAnimal,
+    selected: AvatarAnimal?,
     onSelect: (AvatarAnimal) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -237,7 +291,7 @@ private fun AnimalOption(animal: AvatarAnimal, selected: Boolean, onClick: () ->
 
 @Composable
 private fun BackgroundSwatches(
-    selected: AvatarBackground,
+    selected: AvatarBackground?,
     onSelect: (AvatarBackground) -> Unit,
     modifier: Modifier = Modifier,
 ) {

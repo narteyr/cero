@@ -14,7 +14,8 @@ import com.crunchy.cero.data.repository.GroupRepository
 import com.crunchy.cero.services.UserService
 import com.crunchy.cero.services.camera.CameraService
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -32,7 +33,7 @@ data class ReceiptPerson(
     val id: String,
     val name: String,
     val username: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
     val isYou: Boolean = false,
 )
 
@@ -110,18 +111,18 @@ data class ReceiptUiState(
 }
 
 private val SmallGroup = listOf(
-    ReceiptPerson("me", "Richmond", "richmond", AvatarAnimal.Fox, isYou = true),
-    ReceiptPerson("ama", "Ama", "ama.o", AvatarAnimal.Cat),
-    ReceiptPerson("yaw", "Yaw", "yaw", AvatarAnimal.Bear),
+    ReceiptPerson("me", "Richmond", "richmond", UserAvatar(AvatarAnimal.Fox), isYou = true),
+    ReceiptPerson("ama", "Ama", "ama.o", UserAvatar(AvatarAnimal.Cat)),
+    ReceiptPerson("yaw", "Yaw", "yaw", UserAvatar(AvatarAnimal.Bear)),
 )
 
 private val LargeGroup = SmallGroup + listOf(
-    ReceiptPerson("kofi", "Kofi", "kofi.m", AvatarAnimal.Owl),
-    ReceiptPerson("lena", "Lena", "lena.k", AvatarAnimal.Frog),
-    ReceiptPerson("esi", "Esi", "esi.b", AvatarAnimal.Rabbit),
-    ReceiptPerson("kwame", "Kwame", "kwame_a", AvatarAnimal.Bear),
-    ReceiptPerson("abena", "Abena", "abena", AvatarAnimal.Cat),
-    ReceiptPerson("nana", "Nana", "nana.y", AvatarAnimal.Owl),
+    ReceiptPerson("kofi", "Kofi", "kofi.m", UserAvatar(AvatarAnimal.Owl)),
+    ReceiptPerson("lena", "Lena", "lena.k", UserAvatar(AvatarAnimal.Frog)),
+    ReceiptPerson("esi", "Esi", "esi.b", UserAvatar(AvatarAnimal.Rabbit)),
+    ReceiptPerson("kwame", "Kwame", "kwame_a", UserAvatar(AvatarAnimal.Bear)),
+    ReceiptPerson("abena", "Abena", "abena", UserAvatar(AvatarAnimal.Cat)),
+    ReceiptPerson("nana", "Nana", "nana.y", UserAvatar(AvatarAnimal.Owl)),
 )
 
 val SampleReceiptUiState = ReceiptUiState(
@@ -202,7 +203,7 @@ class ReceiptScreenViewModel @AssistedInject constructor(
                 id = user.id,
                 name = user.userName,
                 username = user.userName,
-                avatar = user.avatarAnimal,
+                avatar = user.userAvatar,
                 isYou = user.id == me?.id,
             )
         }

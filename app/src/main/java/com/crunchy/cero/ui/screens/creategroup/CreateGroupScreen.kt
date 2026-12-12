@@ -1,5 +1,26 @@
 package com.crunchy.cero.ui.screens.creategroup
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.crunchy.cero.ui.components.RollingText
+import com.crunchy.cero.ui.components.riseIn
+import kotlinx.coroutines.delay
+import com.crunchy.cero.ui.components.SelectionMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +112,15 @@ fun CreateGroupContent(
     onCreate: () -> Unit = {},
 ) {
     val colors = CeroTheme.colors
+    var introPlayed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(CREATE_GROUP_INTRO_MILLIS)
+        introPlayed = true
+    }
+    val animateIn = remember { !introPlayed }
+    val previousCount = remember { mutableIntStateOf(state.memberCount) }
+    val countUp = state.memberCount >= previousCount.intValue
+    SideEffect { previousCount.intValue = state.memberCount }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -141,27 +171,38 @@ fun CreateGroupContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                AvatarStack(animals = listOf(state.myAvatar) + state.selected.map { it.avatar })
-                Text(
-                    text = memberSummary(state.selected.map { it.name }),
-                    style = CeroTheme.type.bodySmall.copy(fontSize = 14.sp),
-                    color = colors.textPrimary,
+                AvatarStack(
+                    animals = listOf(state.myAvatar) + state.selected.map { it.avatar },
+                    keys = listOf<Any>("me") + state.selected.map { it.id },
                 )
+                AnimatedContent(
+                    targetState = memberSummary(state.selected.map { it.name }),
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    label = "memberSummary",
+                ) { summary ->
+                    Text(
+                        text = summary,
+                        style = CeroTheme.type.bodySmall.copy(fontSize = 14.sp),
+                        color = colors.textPrimary,
+                    )
+                }
             }
             SectionHeader(
                 title = stringResource(R.string.add_from_friends),
                 modifier = Modifier.padding(top = 26.dp),
             ) {
-                Text(
+                RollingText(
                     text = stringResource(R.string.selected_count, state.selectedIds.size),
                     style = CeroTheme.type.secondary,
                     color = colors.textSecondary,
+                    rollUp = countUp,
                 )
             }
-            state.friends.forEach { friend ->
+            state.friends.forEachIndexed { index, friend ->
                 val selected = friend.id in state.selectedIds
                 ListRow(
                     onClick = { onToggleFriend(friend.id) },
+                    modifier = Modifier.riseIn(delayMillis = 120L + index * 45L, enabled = animateIn),
                     leading = { Avatar(animal = friend.avatar, size = Sizes.avatarPicker) },
                     trailing = { SelectionMark(selected) },
                 ) {
@@ -175,16 +216,26 @@ fun CreateGroupContent(
                 Text(text = stringResource(R.string.add_someone_by_username), style = CeroTheme.type.body, color = colors.textPrimary)
             }
         }
-        state.errorRes?.let { error ->
-            Text(
-                text = stringResource(error),
-                style = CeroTheme.type.secondary,
-                color = colors.errorText,
-                modifier = Modifier.padding(horizontal = Spacing.screenMargin, vertical = Spacing.sm),
-            )
+        var lastError by remember { mutableStateOf(state.errorRes) }
+        if (state.errorRes != null) lastError = state.errorRes
+        AnimatedVisibility(
+            visible = state.errorRes != null,
+            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
+        ) {
+            lastError?.let { error ->
+                Text(
+                    text = stringResource(error),
+                    style = CeroTheme.type.secondary,
+                    color = colors.errorText,
+                    modifier = Modifier.padding(horizontal = Spacing.screenMargin, vertical = Spacing.sm),
+                )
+            }
         }
         PrimaryButton(
             text = stringResource(R.string.create_group_of, state.memberCount),
+            rollingText = true,
+            rollUp = countUp,
             onClick = onCreate,
             modifier = Modifier
                 .fillMaxWidth()
@@ -221,28 +272,6 @@ private fun GroupNameField(value: String, onValueChange: (String) -> Unit, modif
 }
 
 @Composable
-private fun SelectionMark(selected: Boolean) {
-    val colors = CeroTheme.colors
-    if (selected) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(colors.accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            CeroIcon(icon = R.drawable.ic_check, size = 14.dp, tint = colors.onAccent)
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .border(1.5.dp, colors.borderStrong, CircleShape),
-        )
-    }
-}
-
-@Composable
 private fun DashedAddCircle() {
     val color = CeroTheme.colors.textMuted
     Box(
@@ -263,6 +292,8 @@ private fun DashedAddCircle() {
         CeroIcon(icon = R.drawable.ic_plus, size = 18.dp)
     }
 }
+
+private const val CREATE_GROUP_INTRO_MILLIS = 900L
 
 @Preview(showBackground = true, backgroundColor = 0xFF1A1B1A, widthDp = 390, heightDp = 844)
 @Composable

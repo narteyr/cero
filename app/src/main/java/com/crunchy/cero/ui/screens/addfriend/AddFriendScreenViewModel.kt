@@ -9,7 +9,8 @@ import com.crunchy.cero.services.GroupService
 import com.crunchy.cero.services.UserService
 import com.crunchy.cero.exceptions.toMessageRes
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,7 @@ data class UserMatch(
     val id: String,
     val name: String,
     val username: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
     val isFriend: Boolean,
 )
 
@@ -36,21 +37,23 @@ data class AddFriendUiState(
     val query: String,
     val matches: List<UserMatch>,
     val myUsername: String,
-    val myAvatar: AvatarAnimal,
+    val myAvatar: UserAvatar,
     @StringRes val errorRes: Int? = null,
+    val isSearching: Boolean = false,
+    val noMatchFor: String? = null,
 )
 
 private val SampleUsers = listOf(
-    UserMatch("kofi.m", "Kofi Mensah", "kofi.m", AvatarAnimal.Owl, isFriend = true),
-    UserMatch("kofi_a", "Kofi Asante", "kofi_a", AvatarAnimal.Rabbit, isFriend = false),
-    UserMatch("kofiya", "Kofiya B.", "kofiya", AvatarAnimal.Frog, isFriend = false),
+    UserMatch("kofi.m", "Kofi Mensah", "kofi.m", UserAvatar(AvatarAnimal.Owl), isFriend = true),
+    UserMatch("kofi_a", "Kofi Asante", "kofi_a", UserAvatar(AvatarAnimal.Rabbit), isFriend = false),
+    UserMatch("kofiya", "Kofiya B.", "kofiya", UserAvatar(AvatarAnimal.Frog), isFriend = false),
 )
 
 val SampleAddFriendUiState = AddFriendUiState(
     query = "@kofi",
     matches = SampleUsers,
     myUsername = "richmond",
-    myAvatar = AvatarAnimal.Fox,
+    myAvatar = UserAvatar(AvatarAnimal.Fox),
 )
 
 @OptIn(FlowPreview::class)
@@ -63,31 +66,39 @@ class AddFriendScreenViewModel @Inject constructor(
     private val query = MutableStateFlow("")
     private val foundUser = MutableStateFlow<User?>(null)
     private val errorRes = MutableStateFlow<Int?>(null)
+    private val settledTerm = MutableStateFlow("")
+
+    private val search = combine(query, settledTerm) { query, settled ->
+        val term = query.normalized()
+        SearchProgress(query, term.length >= MIN_SEARCH_LENGTH && term != settled, settled)
+    }
 
     val uiState: StateFlow<AddFriendUiState> = combine(
-        query,
+        search,
         foundUser,
         groupService.friends(),
         userService.currentUser(),
         errorRes,
-    ) { query, found, friends, me, error ->
+    ) { (query, searching, settled), found, friends, me, error ->
         AddFriendUiState(
             query = query,
+            isSearching = searching,
+            noMatchFor = settled.takeIf { found == null && error == null && it.length >= MIN_SEARCH_LENGTH },
             matches = listOfNotNull(found?.toMatch(isFriend = friends.any { it.id == found.id })),
             myUsername = me?.userName.orEmpty(),
-            myAvatar = me?.avatarAnimal ?: AvatarAnimal.Fox,
+            myAvatar = me?.userAvatar ?: UserAvatar(AvatarAnimal.Fox),
             errorRes = error,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = AddFriendUiState(query = "", matches = emptyList(), myUsername = "", myAvatar = AvatarAnimal.Fox),
+        initialValue = AddFriendUiState(query = "", matches = emptyList(), myUsername = "", myAvatar = UserAvatar(AvatarAnimal.Fox)),
     )
 
     init {
         viewModelScope.launch {
             query
-                .map { it.removePrefix("@").trim() }
+                .map { it.normalized() }
                 .debounce(400)
                 .distinctUntilChanged()
                 .collectLatest { term -> search(term) }
@@ -109,6 +120,7 @@ class AddFriendScreenViewModel @Inject constructor(
         errorRes.value = null
         if (term.length < MIN_SEARCH_LENGTH) {
             foundUser.value = null
+            settledTerm.value = term
             return
         }
         groupService.searchUser(term).fold(
@@ -118,13 +130,18 @@ class AddFriendScreenViewModel @Inject constructor(
                 if (it !is UserNotFoundException) errorRes.value = it.toMessageRes()
             },
         )
+        settledTerm.value = term
     }
+
+    private fun String.normalized() = removePrefix("@").trim()
+
+    private data class SearchProgress(val query: String, val searching: Boolean, val settled: String)
 
     private fun User.toMatch(isFriend: Boolean) = UserMatch(
         id = id,
         name = userName,
         username = userName,
-        avatar = avatarAnimal,
+        avatar = userAvatar,
         isFriend = isFriend,
     )
 

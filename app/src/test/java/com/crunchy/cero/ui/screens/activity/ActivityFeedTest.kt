@@ -3,6 +3,7 @@ package com.crunchy.cero.ui.screens.activity
 import com.crunchy.cero.data.local.dao.ActivityRow
 import com.crunchy.cero.ui.category.ExpenseCategory
 import com.crunchy.cero.ui.components.AvatarAnimal
+import com.crunchy.cero.ui.components.UserAvatar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,8 +17,8 @@ class ActivityFeedTest {
     private val today = LocalDate.of(2026, 12, 12)
     private fun at(day: LocalDate, hour: Int) = day.atTime(hour, 0).toInstant(zone).toEpochMilli()
 
-    private val me = ActivityPerson("me", "Richmond", AvatarAnimal.Fox, isYou = true)
-    private val ama = ActivityPerson("ama", "Ama", AvatarAnimal.Fox, isYou = false)
+    private val me = ActivityPerson("me", "Richmond", UserAvatar(AvatarAnimal.Fox), isYou = true)
+    private val ama = ActivityPerson("ama", "Ama", UserAvatar(AvatarAnimal.Fox), isYou = false)
     private val people = listOf(me, ama).associateBy { it.id }
 
     private fun row(

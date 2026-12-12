@@ -7,6 +7,10 @@
     <string name="edit_avatar_upload">Upload</string>
     <string name="edit_avatar_save">Save avatar</string>
     <string name="edit_avatar_cd_preview">Your avatar</string>
+    <string name="edit_avatar_saving">Saving…</string>
+    <string name="edit_avatar_preparing">Getting your photo ready…</string>
+    <string name="edit_avatar_photo_hint">Your friends will see this photo. Pick an animal to switch back.</string>
+    <string name="edit_avatar_photo_failed">Couldn\'t read that photo. Try another one.</string>
 
     <string name="edit_avatar_animal_fox">Fox</string>
     <string name="edit_avatar_animal_cat">Cat</string>

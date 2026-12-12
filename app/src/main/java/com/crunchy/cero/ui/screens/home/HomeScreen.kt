@@ -1,7 +1,48 @@
 package com.crunchy.cero.ui.screens.home
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Brush
+import com.crunchy.cero.ui.components.skeleton
 import com.crunchy.cero.ui.components.CeroHaptic
 import com.crunchy.cero.ui.components.withHaptic
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.crunchy.cero.ui.components.SpinningCeroMark
+import com.crunchy.cero.ui.components.ceroMarkColors
+import com.crunchy.cero.ui.components.drawCeroMark
+import com.crunchy.cero.ui.components.rememberHaptic
+import com.crunchy.cero.ui.components.riseIn
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,7 +71,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +102,8 @@ import com.crunchy.cero.R
 import com.crunchy.cero.ui.components.Avatar
 import com.crunchy.cero.ui.components.BringFriendsIllustration
 import com.crunchy.cero.ui.components.SpotCard
+import com.crunchy.cero.ui.components.SearchLauncher
+import com.crunchy.cero.ui.components.FIND_FRIENDS_SEARCH_KEY
 import com.crunchy.cero.ui.components.CaptionText
 import com.crunchy.cero.ui.components.CeroIcon
 import com.crunchy.cero.ui.components.CeroTab
@@ -123,6 +165,16 @@ fun HomeContent(
     onOpenBalance: (OpenBalance) -> Unit = {},
 ) {
     val colors = CeroTheme.colors
+    var introPlayed by rememberSaveable { mutableStateOf(false) }
+    var listShown by remember { mutableStateOf(false) }
+    var pressedBalanceId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.balances.isNotEmpty()) {
+        if (state.balances.isNotEmpty()) {
+            delay(INTRO_MILLIS)
+            listShown = true
+            introPlayed = true
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -136,11 +188,9 @@ fun HomeContent(
             state = refreshState,
             modifier = Modifier.fillMaxSize(),
             indicator = {
-                PullToRefreshDefaults.Indicator(
+                CeroRefreshIndicator(
                     state = refreshState,
                     isRefreshing = state.isRefreshing,
-                    containerColor = colors.surface,
-                    color = colors.accent,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             },
@@ -167,6 +217,9 @@ fun HomeContent(
                     currency = state.homeCurrency,
                     isConverted = state.isConverted,
                     hasMissingRates = state.hasMissingRates,
+                    animateIntro = !introPlayed,
+                    highlightedId = pressedBalanceId,
+                    loading = !state.isLoaded,
                     modifier = Modifier
                         .padding(top = 14.dp)
                         .align(Alignment.CenterHorizontally),
@@ -192,7 +245,12 @@ fun HomeContent(
                         CeroIcon(icon = R.drawable.ic_arrow_up_right, size = 16.dp)
                     }
                 }
-                if (state.balances.isEmpty() && !state.isRefreshing) {
+                AnimatedVisibility(visible = !state.isLoaded, exit = fadeOut(tween(200))) {
+                    Column {
+                        listOf(1f, 0.8f, 0.92f).forEach { BalanceRowSkeleton(widthFraction = it) }
+                    }
+                }
+                if (state.isLoaded && state.balances.isEmpty() && !state.isRefreshing) {
                     SpotCard(
                         title = stringResource(R.string.home_empty_title),
                         body = stringResource(R.string.home_empty_body),
@@ -209,11 +267,21 @@ fun HomeContent(
                     )
                 }
                 state.balances.forEachIndexed { index, balance ->
-                    BalanceRow(
-                        balance = balance,
-                        dotColor = segmentColor(balance, index, state.balances),
-                        onClick = { onOpenBalance(balance) },
-                    )
+                    key(balance.id) {
+                        val animateIn = remember { !introPlayed || listShown }
+                        BalanceRow(
+                            balance = balance,
+                            dotColor = segmentColor(balance, index, state.balances),
+                            onClick = { onOpenBalance(balance) },
+                            onPressChange = { pressed ->
+                                pressedBalanceId = if (pressed) balance.id else pressedBalanceId.takeIf { it != balance.id }
+                            },
+                            modifier = Modifier.riseIn(
+                                delayMillis = if (listShown) 0L else ROWS_DELAY_MILLIS + index * ROW_STAGGER_MILLIS,
+                                enabled = animateIn,
+                            ),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(TabBarClearance + 56.dp))
             }
@@ -263,37 +331,24 @@ private fun HomeHeader(state: HomeUiState, onAddFriend: () -> Unit, onOpenSettin
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CeroLogo(Modifier.size(26.dp))
-            Text(
-                text = stringResource(R.string.logo_wordmark),
-                fontFamily = BricolageGrotesque,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                letterSpacing = (-0.5).sp,
-                color = CeroTheme.colors.textPrimary,
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CircleIconButton(
-                icon = R.drawable.ic_add_friend,
-                contentDescription = stringResource(R.string.cd_add_friend_by_username),
-                onClick = onAddFriend,
-                bordered = false,
-                iconSize = 22.dp,
-            )
-            val settingsLabel = stringResource(R.string.cd_open_settings)
-            Avatar(
-                animal = state.avatar,
-                size = Sizes.avatarHeader,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClickLabel = settingsLabel, onClick = withHaptic(CeroHaptic.Tap, onOpenSettings))
-                    .semantics { contentDescription = settingsLabel },
-            )
-        }
+        SearchLauncher(
+            placeholder = stringResource(R.string.home_find_friends),
+            onClick = onAddFriend,
+            modifier = Modifier.weight(1f),
+            height = Sizes.avatarHeader,
+            sharedKey = FIND_FRIENDS_SEARCH_KEY,
+        )
+        val settingsLabel = stringResource(R.string.cd_open_settings)
+        Avatar(
+            animal = state.avatar,
+            size = Sizes.avatarHeader,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClickLabel = settingsLabel, onClick = withHaptic(CeroHaptic.Tap, onOpenSettings))
+                .semantics { contentDescription = settingsLabel },
+        )
     }
 }
 
@@ -327,7 +382,9 @@ private fun segmentColor(balance: OpenBalance, index: Int, all: List<OpenBalance
     return SegmentPalette[openIndex % SegmentPalette.size]
 }
 
-private data class DialSegment(val startAngle: Float, val sweep: Float)
+private data class DialSegment(val startAngle: Float, val sweep: Float) {
+    val mid: Float get() = startAngle + sweep / 2f
+}
 
 private fun dialSegments(balances: List<OpenBalance>): List<DialSegment>? {
     val total = balances.sumOf { it.homeCents ?: 0L }.toFloat()
@@ -340,6 +397,25 @@ private fun dialSegments(balances: List<OpenBalance>): List<DialSegment>? {
     }
 }
 
+private data class LiveSegment(
+    val balance: OpenBalance,
+    val geometry: DialSegment,
+    val color: Color,
+    val emphasis: Float,
+    val badgeScale: Float,
+)
+
+@Composable
+private fun animatedSegment(target: DialSegment, growIn: Boolean): DialSegment {
+    val start = remember { Animatable(target.startAngle) }
+    val sweep = remember { Animatable(if (growIn) 0f else target.sweep) }
+    LaunchedEffect(target) {
+        launch { start.animateTo(target.startAngle, SegmentMorph) }
+        launch { sweep.animateTo(target.sweep, SegmentMorph) }
+    }
+    return DialSegment(start.value, sweep.value)
+}
+
 @Composable
 private fun BalanceDial(
     balances: List<OpenBalance>,
@@ -347,13 +423,62 @@ private fun BalanceDial(
     currency: String,
     isConverted: Boolean,
     hasMissingRates: Boolean,
+    animateIntro: Boolean,
+    highlightedId: String?,
+    loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = CeroTheme.colors
-    val segmentColors = balances.mapIndexed { index, balance -> segmentColor(balance, index, balances) }
     val segments = dialSegments(balances)
     val hasBand = colors.dialBand.alpha > 0f
     val ringBackground = if (hasBand) colors.dialBand else colors.background
+
+    val reveal = remember { Animatable(if (animateIntro) 0f else 1f) }
+    LaunchedEffect(segments != null) {
+        if (segments != null && reveal.value < 1f) {
+            reveal.animateTo(1f, tween(REVEAL_MILLIS, easing = FastOutSlowInEasing))
+        }
+    }
+    val revealEnd = -90f + 360f * reveal.value
+    val loadingSpin = rememberInfiniteTransition(label = "dialLoading").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart),
+        label = "dialLoadingSpin",
+    )
+    val loadingAlpha by animateFloatAsState(if (loading) 1f else 0f, tween(300), label = "dialLoadingAlpha")
+    val loadingGlow = if (colors.isDark) colors.border else colors.textMuted
+    val dialLive = reveal.value >= 1f
+
+    val live = if (segments == null) {
+        emptyList()
+    } else {
+        balances.mapIndexed { index, balance ->
+            key(balance.id) {
+                val geometry = animatedSegment(segments[index], growIn = dialLive)
+                val color by animateColorAsState(segmentColor(balance, index, balances), tween(300), label = "segmentColor")
+                val emphasis by animateFloatAsState(
+                    targetValue = when (highlightedId) {
+                        null -> 0f
+                        balance.id -> 1f
+                        else -> -1f
+                    },
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                    label = "segmentEmphasis",
+                )
+                val showBadge = balance.direction != BalanceDirection.Settled &&
+                    geometry.sweep >= MIN_BADGE_SWEEP &&
+                    revealEnd >= geometry.mid
+                val badgeScale by animateFloatAsState(
+                    targetValue = if (showBadge) 1f else 0f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "badgeScale",
+                )
+                LiveSegment(balance, geometry, color, emphasis, badgeScale)
+            }
+        }
+    }
+
     Box(modifier = modifier.size(DIAL_SIZE.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val unit = size.minDimension / DIAL_SIZE
@@ -361,58 +486,139 @@ private fun BalanceDial(
             if (hasBand) {
                 drawCircle(colors.dialBand, radius = SEGMENT_RADIUS * unit, style = Stroke(20f * unit))
             }
-            if (segments != null) {
-                drawSegments(balances, segments, segmentColors, ringBackground, unit)
+            if (loadingAlpha > 0f) {
+                drawLoadingArc(loadingGlow, loadingSpin.value, loadingAlpha, hasBand, colors.surface, unit)
             }
+            drawSegments(live, revealEnd, ringBackground, colors.background, unit)
         }
-        if (segments != null) {
-            balances.forEachIndexed { index, balance ->
-                val segment = segments[index]
-                if (balance.direction != BalanceDirection.Settled && segment.sweep >= MIN_BADGE_SWEEP) {
-                    val angle = Math.toRadians((segment.startAngle + segment.sweep / 2f).toDouble())
-                    SegmentBadge(
-                        balance = balance,
-                        color = segmentColors[index],
-                        borderColor = ringBackground,
-                        modifier = Modifier.offset(
+        live.forEach { segment ->
+            if (segment.badgeScale > 0.01f) {
+                val angle = Math.toRadians(segment.geometry.mid.toDouble())
+                SegmentBadge(
+                    balance = segment.balance,
+                    color = segment.color,
+                    borderColor = ringBackground,
+                    modifier = Modifier
+                        .offset(
                             x = (SEGMENT_RADIUS * cos(angle)).toFloat().dp,
                             y = (SEGMENT_RADIUS * sin(angle)).toFloat().dp,
-                        ),
-                    )
-                }
+                        )
+                        .graphicsLayer {
+                            val scale = segment.badgeScale * (1f + 0.12f * segment.emphasis.coerceAtLeast(0f))
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = segment.badgeScale.coerceIn(0f, 1f) * (1f + 0.35f * segment.emphasis.coerceAtMost(0f))
+                        },
+                )
             }
         }
-        val openCount = balances.count { it.direction != BalanceDirection.Settled }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(
-                text = stringResource(
-                    when {
-                        netCents > 0 -> R.string.you_are_owed
-                        netCents < 0 -> R.string.you_owe
-                        else -> R.string.all_settled
-                    }
-                ).uppercase(),
-                style = CeroTheme.type.caption.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.6.sp),
-                color = colors.textSecondary,
-            )
-            DisplayAmount(cents = abs(netCents), currency = currency)
-            val subtitle = when {
-                hasMissingRates -> stringResource(R.string.home_missing_rates)
-                openCount > 0 && isConverted ->
-                    pluralStringResource(R.plurals.home_across_balances, openCount, openCount) + " · " +
-                        stringResource(R.string.home_converted_to, currency)
-                openCount > 0 -> pluralStringResource(R.plurals.home_across_balances, openCount, openCount)
-                else -> null
-            }
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = CeroTheme.type.secondary.copy(fontSize = 12.sp, lineHeight = 14.5.sp),
-                    color = colors.textSecondary,
+        Crossfade(targetState = loading, animationSpec = tween(260), label = "dialCenter") { isLoading ->
+            if (isLoading) {
+                DialCenterSkeleton()
+            } else {
+                DialCenter(
+                    balances = balances,
+                    netCents = netCents,
+                    currency = currency,
+                    isConverted = isConverted,
+                    hasMissingRates = hasMissingRates,
+                    animateIntro = animateIntro,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun DialCenter(
+    balances: List<OpenBalance>,
+    netCents: Long,
+    currency: String,
+    isConverted: Boolean,
+    hasMissingRates: Boolean,
+    animateIntro: Boolean,
+) {
+    val colors = CeroTheme.colors
+    val openCount = balances.count { it.direction != BalanceDirection.Settled }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(
+            text = stringResource(
+                when {
+                    netCents > 0 -> R.string.you_are_owed
+                    netCents < 0 -> R.string.you_owe
+                    else -> R.string.all_settled
+                }
+            ).uppercase(),
+            style = CeroTheme.type.caption.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.6.sp),
+            color = colors.textSecondary,
+        )
+        DisplayAmount(cents = rememberCountingCents(abs(netCents), animateIntro), currency = currency)
+        val subtitle = when {
+            hasMissingRates -> stringResource(R.string.home_missing_rates)
+            openCount > 0 && isConverted ->
+                pluralStringResource(R.plurals.home_across_balances, openCount, openCount) + " · " +
+                    stringResource(R.string.home_converted_to, currency)
+            openCount > 0 -> pluralStringResource(R.plurals.home_across_balances, openCount, openCount)
+            else -> null
+        }
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = CeroTheme.type.secondary.copy(fontSize = 12.sp, lineHeight = 14.5.sp),
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DialCenterSkeleton() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(width = 84.dp, height = 10.dp).skeleton(CircleShape))
+        Box(Modifier.size(width = 150.dp, height = 44.dp).skeleton(RoundedCornerShape(12.dp)))
+        Box(Modifier.size(width = 104.dp, height = 10.dp).skeleton(CircleShape))
+    }
+}
+
+@Composable
+private fun BalanceRowSkeleton(widthFraction: Float) {
+    val colors = CeroTheme.colors
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = Sizes.hairline, color = colors.hairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp - Sizes.hairline),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(12.dp).skeleton(CircleShape))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.fillMaxWidth(0.42f * widthFraction).height(12.dp).skeleton(CircleShape))
+                Box(Modifier.fillMaxWidth(0.68f * widthFraction).height(10.dp).skeleton(CircleShape))
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.size(width = 72.dp, height = 14.dp).skeleton(CircleShape))
+                Box(Modifier.size(width = 44.dp, height = 10.dp).skeleton(CircleShape))
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberCountingCents(target: Long, animateIntro: Boolean): Long {
+    var from by remember { mutableLongStateOf(if (animateIntro) 0L else target) }
+    var to by remember { mutableLongStateOf(if (animateIntro) 0L else target) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        if (target == to && progress.value >= 1f) return@LaunchedEffect
+        from = from + ((to - from) * progress.value.toDouble()).toLong()
+        to = target
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(COUNT_MILLIS, easing = LinearOutSlowInEasing))
+    }
+    val p = progress.value
+    return if (p >= 1f) to else from + ((to - from) * p.toDouble()).toLong()
 }
 
 private fun DrawScope.drawTicks(minor: Color, major: Color, unit: Float) {
@@ -442,9 +648,11 @@ private fun SegmentBadge(balance: OpenBalance, color: Color, borderColor: Color,
         contentAlignment = Alignment.Center,
     ) {
         val avatar = balance.avatar
-        if (!balance.isGroup && avatar != null) {
+        if (!balance.isGroup && avatar?.photo != null) {
+            Avatar(animal = avatar, size = 28.dp)
+        } else if (!balance.isGroup && avatar != null) {
             Image(
-                painter = painterResource(avatar.face),
+                painter = painterResource(avatar.animal.face),
                 contentDescription = null,
                 modifier = Modifier.size(28.dp).clip(CircleShape),
             )
@@ -454,36 +662,73 @@ private fun SegmentBadge(balance: OpenBalance, color: Color, borderColor: Color,
     }
 }
 
-private fun DrawScope.drawSegments(
-    balances: List<OpenBalance>,
-    segments: List<DialSegment>,
-    segmentColors: List<Color>,
-    ringBackground: Color,
+private fun DrawScope.drawLoadingArc(
+    glow: Color,
+    rotation: Float,
+    alpha: Float,
+    hasBand: Boolean,
+    track: Color,
     unit: Float,
 ) {
     val radius = SEGMENT_RADIUS * unit
     val topLeft = Offset(center.x - radius, center.y - radius)
     val arcSize = Size(radius * 2, radius * 2)
-    balances.forEachIndexed { index, balance ->
-        val segment = segments[index]
+    if (!hasBand) {
+        drawCircle(track.copy(alpha = track.alpha * alpha), radius = radius, style = Stroke(12f * unit))
+    }
+    rotate(rotation) {
         drawArc(
-            color = segmentColors[index],
-            startAngle = segment.startAngle,
-            sweepAngle = segment.sweep,
+            brush = Brush.sweepGradient(
+                0f to Color.Transparent,
+                0.22f to glow.copy(alpha = 0.55f * alpha),
+                0.3f to Color.Transparent,
+                center = center,
+            ),
+            startAngle = 0f,
+            sweepAngle = 360f,
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
             style = Stroke(12f * unit),
         )
-        if (balance.direction == BalanceDirection.YouOwe) {
+    }
+}
+
+private fun DrawScope.drawSegments(
+    segments: List<LiveSegment>,
+    revealEnd: Float,
+    ringBackground: Color,
+    fadeTo: Color,
+    unit: Float,
+) {
+    val radius = SEGMENT_RADIUS * unit
+    val topLeft = Offset(center.x - radius, center.y - radius)
+    val arcSize = Size(radius * 2, radius * 2)
+    segments.forEach { segment ->
+        val start = segment.geometry.startAngle
+        val sweep = (minOf(start + segment.geometry.sweep, revealEnd) - start).coerceAtLeast(0f)
+        if (sweep <= 0f) return@forEach
+        val lift = segment.emphasis.coerceAtLeast(0f)
+        val dim = -segment.emphasis.coerceAtMost(0f)
+        val color = lerp(segment.color, fadeTo, 0.62f * dim)
+        drawArc(
+            color = color,
+            startAngle = start,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke((12f + 5f * lift) * unit),
+        )
+        if (segment.balance.direction == BalanceDirection.YouOwe) {
             drawArc(
                 color = ringBackground,
-                startAngle = segment.startAngle + 1f,
-                sweepAngle = (segment.sweep - 2f).coerceAtLeast(0f),
+                startAngle = start + 1f,
+                sweepAngle = (sweep - 2f).coerceAtLeast(0f),
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(6f * unit),
+                style = Stroke((6f + 3f * lift) * unit),
             )
         }
     }
@@ -516,11 +761,23 @@ private fun DisplayAmount(cents: Long, currency: String) {
 }
 
 @Composable
-private fun BalanceRow(balance: OpenBalance, dotColor: Color, onClick: () -> Unit) {
+private fun BalanceRow(
+    balance: OpenBalance,
+    dotColor: Color,
+    onClick: () -> Unit,
+    onPressChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = CeroTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val latestOnPressChange by rememberUpdatedState(onPressChange)
+    LaunchedEffect(pressed) { latestOnPressChange(pressed) }
     ListRow(
         height = 62.dp,
         onClick = onClick,
+        interactionSource = interaction,
+        modifier = modifier,
         leading = {
             Box(
                 Modifier
@@ -560,6 +817,57 @@ private fun BalanceRow(balance: OpenBalance, dotColor: Color, onClick: () -> Uni
 }
 
 private val TabBarClearance = 90.dp
+private const val REVEAL_MILLIS = 950
+private const val COUNT_MILLIS = 1100
+private const val ROWS_DELAY_MILLIS = 380L
+private const val ROW_STAGGER_MILLIS = 55L
+private const val INTRO_MILLIS = 1400L
+private val SegmentMorph = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CeroRefreshIndicator(
+    state: PullToRefreshState,
+    isRefreshing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = CeroTheme.colors
+    val markColors = ceroMarkColors()
+    val haptic = rememberHaptic()
+    val armed by remember(state) { derivedStateOf { state.distanceFraction >= 1f } }
+    LaunchedEffect(armed) {
+        if (armed && !isRefreshing) haptic(HapticFeedbackType.GestureThresholdActivate)
+    }
+    val piece by animateFloatAsState(
+        targetValue = if (armed || isRefreshing) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "refreshPiece",
+    )
+    PullToRefreshDefaults.IndicatorBox(
+        state = state,
+        isRefreshing = isRefreshing,
+        modifier = modifier,
+        containerColor = colors.surface,
+    ) {
+        if (isRefreshing) {
+            SpinningCeroMark(modifier = Modifier.size(22.dp))
+        } else {
+            Canvas(
+                Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = -120f * (1f - state.distanceFraction.coerceIn(0f, 1f)) },
+            ) {
+                drawCeroMark(
+                    colors = markColors,
+                    ringProgress = state.distanceFraction,
+                    pieceProgress = piece,
+                    strokeRatio = 0.18f,
+                    radiusRatio = 0.32f,
+                )
+            }
+        }
+    }
+}
 
 @Preview(showBackground = true, backgroundColor = 0xFF1A1B1A, widthDp = 390, heightDp = 844)
 @Composable

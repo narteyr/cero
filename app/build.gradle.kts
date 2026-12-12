@@ -90,7 +90,8 @@ dependencies {
     // Supabase
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.postgrest)
-    implementation(libs.ktor.client.android)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.supabase.realtime)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.okhttp)
@@ -99,6 +100,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.supabase.auth)
+    implementation(libs.supabase.storage)
+    implementation(libs.androidx.exifinterface)
 
     //datastore
     implementation(libs.androidx.datastore.preferences)

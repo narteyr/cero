@@ -22,7 +22,7 @@ class LineFeatures(private val keywords: Keywords) {
     private val baseNames = listOf(
         "x_left", "x_right", "x_center", "y_center", "width", "height_rel", "row_pos", "rows_from_bottom",
         "first_in_row", "last_in_row", "n_in_row",
-        "n_chars", "letter_frac", "digit_frac", "upper_frac", "n_tokens", "has_colon", "starts_dash",
+        "n_chars", "letter_frac", "digit_frac", "upper_frac", "n_tokens", "has_colon", "ends_colon", "starts_dash",
         "has_percent", "qty_like", "date_like", "time_like", "long_digits", "has_stars", "n_numbers",
         "has_amount", "amount_only", "letters_before_amount", "log_amount", "negative", "decimals", "grouped",
         "has_suffix", "has_prefix", "amount_rel_max", "is_max_amount", "amount_repeats", "amount_rank",
@@ -35,7 +35,7 @@ class LineFeatures(private val keywords: Keywords) {
 
     private val neighbourKeys = listOf(
         "has_amount", "amount_only", "x_center", "x_right", "letter_frac", "is_max_amount", "amount_repeats",
-        "date_like", "qty_like", "amount_rel_max",
+        "date_like", "qty_like", "amount_rel_max", "ends_colon",
     ) + groups.map { "kw_$it" }
 
     private val neighbourNames = NEIGHBOUR_OFFSETS.flatMap { o -> neighbourKeys.map { "${offsetName(o)}_$it" } } +
@@ -146,6 +146,7 @@ class LineFeatures(private val keywords: Keywords) {
             f["upper_frac"] = letters.count { it.isUpperCase() }.toDouble() / max(letters.length, 1)
             f["n_tokens"] = countTokens(text).toDouble()
             f["has_colon"] = flag(':' in text)
+            f["ends_colon"] = flag(text.endsWith(":"))
             f["starts_dash"] = flag(text.startsWith("-"))
             f["has_percent"] = flag('%' in text)
             f["qty_like"] = flag(qtyLike.containsMatchIn(text))

@@ -2,6 +2,38 @@ package com.crunchy.cero.ui.screens.addfriend
 
 import com.crunchy.cero.ui.components.CeroHaptic
 import com.crunchy.cero.ui.components.withHaptic
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import com.crunchy.cero.ui.components.BringFriendsIllustration
+import com.crunchy.cero.ui.components.rememberHaptic
+import com.crunchy.cero.ui.components.riseIn
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,7 +41,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +70,7 @@ import com.crunchy.cero.ui.components.ListRow
 import com.crunchy.cero.ui.components.OutlinePillButton
 import com.crunchy.cero.ui.components.ScreenTopBar
 import com.crunchy.cero.ui.components.SearchField
+import com.crunchy.cero.ui.components.FIND_FRIENDS_SEARCH_KEY
 import com.crunchy.cero.ui.components.SectionHeader
 import com.crunchy.cero.ui.components.TitleSubtitle
 import com.crunchy.cero.ui.theme.BricolageGrotesque
@@ -64,6 +96,7 @@ fun AddFriendScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddFriendContent(
     state: AddFriendUiState,
@@ -91,13 +124,11 @@ fun AddFriendContent(
         SearchField(
             value = state.query,
             onValueChange = onQueryChange,
+            placeholder = stringResource(R.string.add_friend_search_hint),
+            isSearching = state.isSearching,
+            autoFocus = true,
+            sharedKey = FIND_FRIENDS_SEARCH_KEY,
             modifier = Modifier.padding(top = 22.dp),
-        )
-        Text(
-            text = stringResource(R.string.usernames_are_exact),
-            style = CeroTheme.type.secondary,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp),
         )
         state.errorRes?.let { error ->
             Text(
@@ -107,37 +138,109 @@ fun AddFriendContent(
                 modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp),
             )
         }
+        FriendResults(
+            state = state,
+            onAdd = onAdd,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        )
+        AnimatedVisibility(
+            visible = !WindowInsets.isImeVisible,
+            enter = expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
+            exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
+        ) {
+            MyUsernameCard(
+                username = state.myUsername,
+                avatar = state.myAvatar,
+                onShare = onShare,
+                modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.lg),
+            )
+        }
+    }
+}
+
+private enum class ResultsPhase { Idle, NoMatch, Results }
+
+@Composable
+private fun FriendResults(
+    state: AddFriendUiState,
+    onAdd: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val phase = when {
+        state.matches.isNotEmpty() -> ResultsPhase.Results
+        state.noMatchFor != null -> ResultsPhase.NoMatch
+        else -> ResultsPhase.Idle
+    }
+    AnimatedContent(
+        targetState = phase,
+        modifier = modifier,
+        transitionSpec = {
+            (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 14 })
+                .togetherWith(fadeOut(tween(140)))
+                .using(SizeTransform(clip = false))
+        },
+        contentAlignment = Alignment.TopCenter,
+        label = "friendResults",
+    ) { shown ->
+        when (shown) {
+            ResultsPhase.Results -> MatchList(matches = state.matches, onAdd = onAdd)
+            ResultsPhase.NoMatch -> NoMatchState(term = state.noMatchFor.orEmpty())
+            ResultsPhase.Idle -> IdleState()
+        }
+    }
+}
+
+@Composable
+private fun MatchList(matches: List<UserMatch>, onAdd: (String) -> Unit) {
+    val colors = CeroTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         SectionHeader(title = stringResource(R.string.matches), modifier = Modifier.padding(top = 22.dp)) {
             Text(
-                text = stringResource(R.string.found_count, state.matches.size),
+                text = stringResource(R.string.found_count, matches.size),
                 style = CeroTheme.type.secondary,
                 color = colors.textSecondary,
             )
         }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            state.matches.forEach { match ->
+        matches.forEachIndexed { index, match ->
+            key(match.id) {
                 ListRow(
                     height = 64.dp,
+                    modifier = Modifier.riseIn(delayMillis = index * 50L),
                     leading = { Avatar(animal = match.avatar, size = Sizes.avatarPicker) },
-                    trailing = {
-                        if (match.isFriend) FriendsBadge() else OutlinePillButton(text = stringResource(R.string.add), onClick = { onAdd(match.id) })
-                    },
+                    trailing = { AddOrFriends(match = match, onAdd = { onAdd(match.id) }) },
                 ) {
                     TitleSubtitle(title = match.name, subtitle = stringResource(R.string.username_handle, match.username))
                 }
             }
-            Spacer(Modifier.weight(1f))
         }
-        MyUsernameCard(
-            username = state.myUsername,
-            avatar = state.myAvatar,
-            onShare = onShare,
-            modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.lg),
-        )
+    }
+}
+
+@Composable
+private fun AddOrFriends(match: UserMatch, onAdd: () -> Unit) {
+    val haptic = rememberHaptic()
+    var wasFriend by remember(match.id) { mutableStateOf(match.isFriend) }
+    LaunchedEffect(match.isFriend) {
+        if (match.isFriend && !wasFriend) haptic(CeroHaptic.Confirm)
+        wasFriend = match.isFriend
+    }
+    AnimatedContent(
+        targetState = match.isFriend,
+        transitionSpec = {
+            (fadeIn(tween(180, delayMillis = 80)) + scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), initialScale = 0.6f))
+                .togetherWith(fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.85f))
+                .using(SizeTransform(clip = false))
+        },
+        contentAlignment = Alignment.CenterEnd,
+        label = "addOrFriends",
+    ) { isFriend ->
+        if (isFriend) FriendsBadge() else OutlinePillButton(text = stringResource(R.string.add), onClick = onAdd)
     }
 }
 
@@ -157,9 +260,62 @@ private fun FriendsBadge() {
 }
 
 @Composable
+private fun IdleState() {
+    EmptyMessage(
+        title = stringResource(R.string.add_friend_idle_title),
+        body = stringResource(R.string.add_friend_idle_body),
+    ) {
+        BringFriendsIllustration(ring = CeroTheme.colors.background)
+    }
+}
+
+@Composable
+private fun NoMatchState(term: String) {
+    EmptyMessage(
+        title = stringResource(R.string.add_friend_no_match_title, term),
+        body = stringResource(R.string.add_friend_no_match_body),
+    )
+}
+
+@Composable
+private fun EmptyMessage(
+    title: String,
+    body: String,
+    illustration: (@Composable () -> Unit)? = null,
+) {
+    val colors = CeroTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = Spacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        illustration?.invoke()
+        Text(
+            text = title,
+            fontFamily = BricolageGrotesque,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 20.sp,
+            letterSpacing = (-0.3).sp,
+            color = colors.textPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = if (illustration != null) Spacing.lg else 0.dp),
+        )
+        Text(
+            text = body,
+            style = CeroTheme.type.secondary,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+@Composable
 private fun MyUsernameCard(
     username: String,
-    avatar: com.crunchy.cero.ui.components.AvatarAnimal,
+    avatar: com.crunchy.cero.ui.components.UserAvatar,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

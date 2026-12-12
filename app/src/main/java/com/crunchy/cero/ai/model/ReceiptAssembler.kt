@@ -76,6 +76,8 @@ object ReceiptAssembler {
             extras = components
         } else if (tax != 0L && itemsSum + components - tax == total) {
             extras = components - tax
+        } else if (extraLines >= 2 && kotlin.math.abs(itemsSum + components - total) <= extraLines) {
+            extras = total - itemsSum
         } else if (extraLines == 1 && plausibleSingleExtra(total - itemsSum, labels, amounts, total)) {
             extras = total - itemsSum
         } else {

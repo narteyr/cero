@@ -14,7 +14,8 @@ import com.crunchy.cero.services.payments.PaymentLink
 import com.crunchy.cero.services.payments.PaymentLinks
 import com.crunchy.cero.services.payments.PaymentRequest
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import com.crunchy.cero.ui.screens.paymentmethods.PaymentMethod
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -32,9 +33,9 @@ const val CASH_METHOD_ID = "cash"
 val PaymentMethod.isCash: Boolean get() = id == CASH_METHOD_ID
 
 data class PayUiState(
-    val payerAvatar: AvatarAnimal,
+    val payerAvatar: UserAvatar,
     val payeeName: String,
-    val payeeAvatar: AvatarAnimal,
+    val payeeAvatar: UserAvatar,
     val groupName: String,
     val amountCents: Long,
     val methods: List<PaymentMethod>,
@@ -64,9 +65,9 @@ val SamplePayMethods = listOf(
 )
 
 val SamplePayUiState = PayUiState(
-    payerAvatar = AvatarAnimal.Fox,
+    payerAvatar = UserAvatar(AvatarAnimal.Fox),
     payeeName = "Lena",
-    payeeAvatar = AvatarAnimal.Frog,
+    payeeAvatar = UserAvatar(AvatarAnimal.Frog),
     groupName = "Flat 4B",
     amountCents = 4150,
     methods = SamplePayMethods,
@@ -112,9 +113,9 @@ class PayScreenViewModel @AssistedInject constructor(
         val methods = apps + CashMethod
         val selectedId = selection.methodId?.takeIf { id -> methods.any { it.id == id } } ?: methods.first().id
         PayUiState(
-            payerAvatar = me?.avatarAnimal ?: AvatarAnimal.Fox,
+            payerAvatar = me?.userAvatar ?: UserAvatar(AvatarAnimal.Fox),
             payeeName = payee?.userName.orEmpty(),
-            payeeAvatar = payee?.avatarAnimal ?: AvatarAnimal.forKey(payeeId),
+            payeeAvatar = payee?.userAvatar ?: UserAvatar.forKey(payeeId),
             groupName = group?.name.orEmpty(),
             amountCents = amountCents,
             methods = methods,
@@ -129,9 +130,9 @@ class PayScreenViewModel @AssistedInject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = PayUiState(
-            payerAvatar = AvatarAnimal.Fox,
+            payerAvatar = UserAvatar(AvatarAnimal.Fox),
             payeeName = "",
-            payeeAvatar = AvatarAnimal.forKey(payeeId),
+            payeeAvatar = UserAvatar.forKey(payeeId),
             groupName = "",
             amountCents = amountCents,
             methods = listOf(CashMethod),

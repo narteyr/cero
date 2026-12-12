@@ -12,10 +12,12 @@ import javax.inject.Singleton
 class AutoSync @Inject constructor(
     private val syncService: SyncService,
     private val connectivity: ConnectivityMonitor,
+    private val realtimeSync: RealtimeSync,
 ) {
 
     suspend fun runWhileVisible() = coroutineScope {
         launch { syncIfStale() }
+        launch { realtimeSync.listen() }
         connectivity.isOnline
             .drop(1)
             .filter { it }

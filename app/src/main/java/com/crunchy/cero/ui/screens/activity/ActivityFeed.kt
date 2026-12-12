@@ -4,6 +4,7 @@ import com.crunchy.cero.data.local.dao.ActivityRow
 import com.crunchy.cero.ui.category.ExpenseCategory
 import com.crunchy.cero.ui.category.KeywordClassifier
 import com.crunchy.cero.ui.components.AvatarAnimal
+import com.crunchy.cero.ui.components.UserAvatar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -11,7 +12,7 @@ import java.time.ZoneId
 data class ActivityPerson(
     val id: String,
     val name: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
     val isYou: Boolean,
 )
 

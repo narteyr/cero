@@ -10,7 +10,8 @@ import com.crunchy.cero.exceptions.toMessageRes
 import com.crunchy.cero.services.GroupService
 import com.crunchy.cero.services.UserService
 import com.crunchy.cero.ui.components.AvatarAnimal
-import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.components.userAvatar
+import com.crunchy.cero.ui.components.UserAvatar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,12 +26,12 @@ data class FriendOption(
     val id: String,
     val name: String,
     val username: String,
-    val avatar: AvatarAnimal,
+    val avatar: UserAvatar,
 )
 
 data class CreateGroupUiState(
     val groupName: String,
-    val myAvatar: AvatarAnimal,
+    val myAvatar: UserAvatar,
     val friends: List<FriendOption>,
     val selectedIds: Set<String>,
     @StringRes val errorRes: Int? = null,
@@ -43,12 +44,12 @@ data class CreateGroupUiState(
 
 val SampleCreateGroupUiState = CreateGroupUiState(
     groupName = "Lisbon trip",
-    myAvatar = AvatarAnimal.Fox,
+    myAvatar = UserAvatar(AvatarAnimal.Fox),
     friends = listOf(
-        FriendOption("ama", "Ama", "ama.o", AvatarAnimal.Cat),
-        FriendOption("yaw", "Yaw", "yaw", AvatarAnimal.Bear),
-        FriendOption("kofi", "Kofi", "kofi.m", AvatarAnimal.Owl),
-        FriendOption("lena", "Lena", "lena.k", AvatarAnimal.Frog),
+        FriendOption("ama", "Ama", "ama.o", UserAvatar(AvatarAnimal.Cat)),
+        FriendOption("yaw", "Yaw", "yaw", UserAvatar(AvatarAnimal.Bear)),
+        FriendOption("kofi", "Kofi", "kofi.m", UserAvatar(AvatarAnimal.Owl)),
+        FriendOption("lena", "Lena", "lena.k", UserAvatar(AvatarAnimal.Frog)),
     ),
     selectedIds = setOf("ama", "yaw"),
 )
@@ -85,7 +86,7 @@ class CreateGroupScreenViewModel @Inject constructor(
     ) { form, selected, friends, me ->
         CreateGroupUiState(
             groupName = form.name,
-            myAvatar = me?.avatarAnimal ?: AvatarAnimal.Fox,
+            myAvatar = me?.userAvatar ?: UserAvatar(AvatarAnimal.Fox),
             friends = friends.map { it.toOption() },
             selectedIds = selected,
             errorRes = form.errorRes,
@@ -95,7 +96,7 @@ class CreateGroupScreenViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = CreateGroupUiState(groupName = "", myAvatar = AvatarAnimal.Fox, friends = emptyList(), selectedIds = emptySet()),
+        initialValue = CreateGroupUiState(groupName = "", myAvatar = UserAvatar(AvatarAnimal.Fox), friends = emptyList(), selectedIds = emptySet()),
     )
 
     fun onGroupNameChange(name: String) {
@@ -134,7 +135,7 @@ class CreateGroupScreenViewModel @Inject constructor(
         id = id,
         name = userName,
         username = userName,
-        avatar = avatarAnimal,
+        avatar = userAvatar,
     )
 }
 
