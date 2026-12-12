@@ -1,0 +1,36 @@
+<resources>
+    <string name="addcost_title">New cost</string>
+    <string name="addcost_save_changes">Save changes</string>
+    <string name="addcost_cd_currency">Paid in %1$s. Tap to change.</string>
+    <string name="addcost_conversion">≈ %1$s · 1 %2$s = %3$s %4$s</string>
+    <string name="addcost_edit_rate">Edit rate</string>
+    <string name="addcost_rate_prefix">1 %1$s =</string>
+    <string name="addcost_cd_rate">Exchange rate, %2$s per %1$s</string>
+    <string name="addcost_converted_total">≈ %1$s</string>
+    <string name="addcost_use_market_rate">Use market rate</string>
+    <string name="addcost_no_rate_hint">No rate available offline. Enter the rate from your receipt or bank.</string>
+    <string name="addcost_left_to_assign">%1$s left to assign</string>
+    <string name="addcost_over_total">%1$s over the total</string>
+    <string name="addcost_all_assigned">Every cent is assigned</string>
+    <string name="addcost_cd_share">%1$s\'s share, %2$s</string>
+    <string name="addcost_choose_group_title">Add this cost to</string>
+    <string name="addcost_section_groups">Groups</string>
+    <string name="addcost_section_friends">Friends</string>
+    <string name="addcost_no_groups">Create a group or add a friend first.</string>
+    <string name="addcost_cd_choose_group">Choose group, %1$s</string>
+    <string name="addcost_cd_amount">Amount, %1$s</string>
+    <string name="addcost_description_placeholder">What was it for?</string>
+    <string name="addcost_scan_receipt">Scan a receipt instead</string>
+    <string name="addcost_paid_by">Paid by</string>
+    <string name="addcost_handle">@%1$s</string>
+    <string name="addcost_cd_paid_by">Paid by %1$s. Change payer</string>
+    <string name="addcost_split">Split</string>
+    <string name="addcost_split_equally">Equally</string>
+    <string name="addcost_split_by_item">By item</string>
+    <string name="addcost_split_exact">Exact</string>
+    <string name="addcost_you">You</string>
+    <string name="addcost_handle_paid">@%1$s, paid</string>
+    <string name="addcost_add_each">Add cost, %1$s each</string>
+    <string name="addcost_add_total">Add cost, %1$s</string>
+    <string name="addcost_cents_suffix">.%1$02d</string>
+</resources>

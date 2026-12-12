@@ -1,0 +1,18 @@
+<resources>
+    <string name="payconfirm_back_from">Back from %1$s</string>
+    <string name="payconfirm_ring_you_owe">You owe %1$s</string>
+    <string name="payconfirm_ring_you_and">You and %1$s</string>
+    <string name="payconfirm_asking_heading">Did your payment to %1$s go through?</string>
+    <string name="payconfirm_asking_body">Cero cannot see inside %1$s, so nothing is recorded until you confirm.</string>
+    <string name="payconfirm_yes_heading">Back to zero.</string>
+    <string name="payconfirm_yes_body">Your %1$s repayment to %2$s is recorded in %3$s.</string>
+    <string name="payconfirm_not_yet_heading">Nothing was recorded.</string>
+    <string name="payconfirm_not_yet_body">You still owe %1$s %2$s in %3$s. Pay whenever you are ready.</string>
+    <string name="payconfirm_yes_went_through">Yes, it went through</string>
+    <string name="payconfirm_not_yet">Not yet</string>
+    <string name="payconfirm_different_amount">I paid a different amount</string>
+    <string name="payconfirm_done">Done</string>
+    <string name="payconfirm_undo">Undo, it didn\'t go through</string>
+    <string name="payconfirm_try_another_way">Try another way to pay</string>
+    <string name="payconfirm_actually_went_through">Actually, it did go through</string>
+</resources>

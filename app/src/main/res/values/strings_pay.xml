@@ -1,0 +1,16 @@
+<resources>
+    <string name="pay_title">Settle up</string>
+    <string name="pay_cd_you">You</string>
+    <string name="pay_you_pay">You pay %1$s, for %2$s</string>
+    <string name="pay_brings_to_zero">This brings the two of you to zero</string>
+    <string name="pay_pay_with">Pay with</string>
+    <string name="pay_found_on_phone">Found on this phone</string>
+    <string name="pay_opens_with">Opens with %1$s to %2$s</string>
+    <string name="pay_cash_subtitle">No app, just record that you paid</string>
+    <string name="pay_slide_to_pay">Slide to pay with %1$s</string>
+    <string name="pay_slide_to_record_cash">Slide to record cash</string>
+    <string name="pay_opening">Opening %1$s</string>
+    <string name="pay_recorded_cash">Recorded as paid in cash</string>
+    <string name="pay_continue">Continue: come back to Cero</string>
+    <string name="pay_reset_slider">Reset the slider</string>
+</resources>

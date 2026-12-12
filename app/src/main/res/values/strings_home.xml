@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_empty_title">Bring your friends</string>
+    <string name="home_empty_body">Add a friend or start a group to split your first cost.</string>
+    <string name="home_empty_cta">Add a friend</string>
+</resources>

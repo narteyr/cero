@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_food">Food</string>
+    <string name="category_travel">Travel</string>
+    <string name="category_home">Home</string>
+    <string name="category_groceries">Groceries</string>
+    <string name="category_transport">Transport</string>
+    <string name="category_fun">Fun</string>
+    <string name="category_bills">Bills</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_general">General</string>
+    <string name="category_picker_title">Choose a category</string>
+    <string name="category_suggested">Suggested · tap to change</string>
+    <string name="category_cd_chip">Category, %1$s. Tap to change.</string>
+</resources>

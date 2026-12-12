@@ -1,0 +1,33 @@
+<resources>
+    <string name="receipt_title">Scanned receipt</string>
+    <string name="receipt_cd_scan_again">Scan again</string>
+    <plurals name="receipt_items_found">
+        <item quantity="one">%1$d item found, tap who had it</item>
+        <item quantity="other">%1$d items found, tap who had each</item>
+    </plurals>
+    <string name="receipt_adds_up">Adds up</string>
+    <string name="receipt_off_by">Off by %1$s</string>
+    <string name="receipt_service_shared">Service, shared in proportion</string>
+    <string name="receipt_total">Total</string>
+    <string name="receipt_send_split">Send split to %1$s</string>
+    <string name="receipt_you">You</string>
+
+    <string name="receipt_mode_by_item">By item</string>
+    <string name="receipt_mode_by_person">By person</string>
+    <string name="receipt_everyone">Everyone</string>
+    <string name="receipt_nobody">Nobody yet</string>
+    <string name="receipt_names_one">%1$s</string>
+    <string name="receipt_names_two">%1$s and %2$s</string>
+    <string name="receipt_names_more">%1$s, %2$s +%3$d</string>
+    <string name="receipt_everyone_except">Everyone except %1$s</string>
+    <string name="receipt_cd_choose_people">Choose who had %1$s</string>
+    <string name="receipt_who_had">Who had this?</string>
+    <string name="receipt_search_people">Search by name or @username</string>
+    <string name="receipt_select_everyone">Select everyone</string>
+    <string name="receipt_clear">Clear</string>
+    <string name="receipt_done">Done</string>
+    <string name="receipt_picker_count">%1$d of %2$d selected</string>
+    <string name="receipt_tap_what_they_had">Tap everything %1$s had</string>
+    <string name="receipt_share_so_far">%1$s so far, before service</string>
+    <string name="receipt_no_matches">No one matches \"%1$s\"</string>
+</resources>

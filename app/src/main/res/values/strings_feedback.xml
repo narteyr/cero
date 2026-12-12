@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feedback_offline">Offline. Changes are saved on this phone.</string>
+    <string name="feedback_back_online">Back online</string>
+    <plurals name="feedback_changes_synced">
+        <item quantity="one">%d change synced</item>
+        <item quantity="other">%d changes synced</item>
+    </plurals>
+    <string name="feedback_cost_added">Cost added to %1$s</string>
+    <string name="feedback_cost_split">%1$s, split %2$d ways</string>
+    <string name="feedback_save_cost_failed">Couldn\'t save that cost</string>
+    <string name="feedback_nothing_lost">Nothing was lost. Try again.</string>
+    <string name="feedback_receipt_failed">Couldn\'t read that receipt</string>
+    <string name="feedback_receipt_failed_hint">Retake it or type the items in.</string>
+    <string name="feedback_username_taken">That username is taken. Try %1$s</string>
+    <string name="feedback_undo">Undo</string>
+    <string name="feedback_retry">Retry</string>
+    <string name="feedback_retake">Retake</string>
+</resources>

@@ -1,0 +1,40 @@
+<resources>
+    <plurals name="group_people_count">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="group_cd_settings">Group settings</string>
+    <string name="group_cd_scan_receipt">Scan a receipt</string>
+    <string name="group_cd_remind_everyone">Remind everyone</string>
+    <string name="group_cd_dial">Group balance: %1$s %2$s</string>
+    <string name="group_to_get_to_zero">To get to zero</string>
+    <string name="group_expenses">Expenses</string>
+    <string name="group_total">%1$s in total</string>
+    <string name="group_owes_you">%1$s owes you</string>
+    <string name="group_you_owe_member">You owe %1$s</string>
+    <string name="group_member_owes_member">%1$s owes %2$s</string>
+    <string name="group_expense_you_paid">You paid, split %1$d ways</string>
+    <string name="group_expense_member_paid">%1$s paid, split %2$d ways</string>
+    <string name="group_you_lent">you lent %1$s</string>
+    <string name="group_you_owe_amount">you owe %1$s</string>
+    <string name="group_not_involved">not involved</string>
+    <string name="group_mark_paid_title">Did %1$s pay you %2$s?</string>
+    <string name="group_mark_paid_body">This records %1$s from %2$s and settles what they owe you here.</string>
+    <string name="group_mark_paid_confirm">Mark as paid</string>
+    <string name="group_delete_title">Delete “%1$s”?</string>
+    <string name="group_delete_body">Everyone\'s balances in this group will update.</string>
+    <string name="group_delete_confirm">Delete</string>
+    <string name="group_cancel">Cancel</string>
+    <string name="group_payment_recorded">Payment recorded</string>
+    <string name="group_expense_deleted">Expense deleted</string>
+    <string name="group_undo">Undo</string>
+    <string name="group_payments">Payments</string>
+    <string name="group_payment_paid_you">%1$s paid you</string>
+    <string name="group_payment_you_paid">You paid %1$s</string>
+    <string name="group_payment_member_paid">%1$s paid %2$s</string>
+    <string name="group_delete_payment_title">Delete this payment?</string>
+    <string name="group_payment_deleted">Payment deleted</string>
+    <string name="group_detail_paid_by">%1$s · paid by %2$s</string>
+    <string name="group_detail_edit">Edit</string>
+    <string name="group_detail_converted">Paid %1$s · 1 %2$s = %3$s %4$s</string>
+</resources>

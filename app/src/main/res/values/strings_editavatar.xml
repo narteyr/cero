@@ -1,0 +1,24 @@
+<resources>
+    <string name="edit_avatar_title">Edit avatar</string>
+    <string name="edit_avatar_pick_animal">Pick an animal</string>
+    <string name="edit_avatar_background">Background colour</string>
+    <string name="edit_avatar_own_photo">Or use your own photo</string>
+    <string name="edit_avatar_take_photo">Take photo</string>
+    <string name="edit_avatar_upload">Upload</string>
+    <string name="edit_avatar_save">Save avatar</string>
+    <string name="edit_avatar_cd_preview">Your avatar</string>
+
+    <string name="edit_avatar_animal_fox">Fox</string>
+    <string name="edit_avatar_animal_cat">Cat</string>
+    <string name="edit_avatar_animal_bear">Bear</string>
+    <string name="edit_avatar_animal_frog">Frog</string>
+    <string name="edit_avatar_animal_owl">Owl</string>
+    <string name="edit_avatar_animal_rabbit">Rabbit</string>
+
+    <string name="edit_avatar_colour_apricot">Apricot</string>
+    <string name="edit_avatar_colour_lilac">Lilac</string>
+    <string name="edit_avatar_colour_sky">Sky</string>
+    <string name="edit_avatar_colour_butter">Butter</string>
+    <string name="edit_avatar_colour_pink">Pink</string>
+    <string name="edit_avatar_colour_mint">Mint</string>
+</resources>
