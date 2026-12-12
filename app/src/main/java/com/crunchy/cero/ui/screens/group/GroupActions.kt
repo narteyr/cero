@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.group
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,12 +70,12 @@ fun GroupPromptDialog(prompt: GroupPrompt, currency: String, onConfirm: () -> Un
         title = { Text(text = title, style = CeroTheme.type.body) },
         text = { Text(text = body, style = CeroTheme.type.secondary) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = withHaptic(CeroHaptic.Confirm, onConfirm)) {
                 Text(text = confirm, color = colors.accentText)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = withHaptic(CeroHaptic.Tap, onDismiss)) {
                 Text(text = stringResource(R.string.group_cancel), color = colors.textPrimary)
             }
         },
@@ -108,7 +110,7 @@ fun UndoBar(undo: GroupUndo, onUndo: () -> Unit, onTimeout: () -> Unit, modifier
             text = stringResource(R.string.group_undo),
             style = CeroTheme.type.secondary,
             color = colors.accentText,
-            modifier = Modifier.clickable(onClick = onUndo),
+            modifier = Modifier.clickable(onClick = withHaptic(CeroHaptic.Tap, onUndo)),
         )
     }
 }
@@ -195,7 +197,7 @@ fun ExpenseDetailSheet(
                     .fillMaxWidth()
                     .padding(top = Spacing.sm)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onDelete)
+                    .clickable(onClick = withHaptic(CeroHaptic.Tap, onDelete))
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {

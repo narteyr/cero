@@ -10,6 +10,5 @@
     <string name="category_shopping">Shopping</string>
     <string name="category_general">General</string>
     <string name="category_picker_title">Choose a category</string>
-    <string name="category_suggested">Suggested · tap to change</string>
     <string name="category_cd_chip">Category, %1$s. Tap to change.</string>
 </resources>

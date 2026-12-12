@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.username
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -279,7 +281,7 @@ private fun AnimalOption(animal: AvatarAnimal, isSelected: Boolean, onClick: () 
             .size(52.dp)
             .clip(CircleShape)
             .border(2.dp, ring, CircleShape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .clickable(role = Role.RadioButton, onClick = withHaptic(CeroHaptic.Select, onClick))
             .semantics {
                 contentDescription = label
                 this.selected = isSelected

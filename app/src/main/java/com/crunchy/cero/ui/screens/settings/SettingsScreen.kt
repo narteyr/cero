@@ -1,7 +1,8 @@
 package com.crunchy.cero.ui.screens.settings
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,12 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,12 +32,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchy.cero.R
+import com.crunchy.cero.data.local.Appearance
 import com.crunchy.cero.ui.components.Avatar
 import com.crunchy.cero.ui.components.CeroIcon
 import com.crunchy.cero.ui.components.CeroTab
@@ -62,12 +60,21 @@ fun SettingsScreen(
     onEditProfile: () -> Unit = {},
     onPaymentMethods: () -> Unit = {},
     onSignOut: () -> Unit = {},
-    onDeleteAccount: () -> Unit = {},
     onHome: () -> Unit = {},
     onFriends: () -> Unit = {},
+    onActivity: () -> Unit = {},
     onAddCost: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    state.deleteDialog?.let { dialog ->
+        DeleteAccountSheet(
+            dialog = dialog,
+            isDeleting = state.isDeleting,
+            errorRes = state.deleteErrorRes,
+            onConfirm = viewModel::confirmDeleteAccount,
+            onDismiss = viewModel::dismissDeleteDialog,
+        )
+    }
     if (state.isPickingCurrency) {
         CurrencyPickerSheet(
             selected = state.currency,
@@ -83,14 +90,14 @@ fun SettingsScreen(
         onPaymentMethods = onPaymentMethods,
         onAppearanceChange = viewModel::setAppearance,
         onCurrency = viewModel::openCurrencyPicker,
-        onPaymentRemindersChange = viewModel::setPaymentReminders,
         onSignOut = {
             viewModel.signOut()
             onSignOut()
         },
-        onDeleteAccount = onDeleteAccount,
+        onDeleteAccount = viewModel::requestDeleteAccount,
         onHome = onHome,
         onFriends = onFriends,
+        onActivity = onActivity,
         onAddCost = onAddCost,
     )
 }
@@ -104,11 +111,11 @@ fun SettingsContent(
     onPaymentMethods: () -> Unit = {},
     onAppearanceChange: (Appearance) -> Unit = {},
     onCurrency: () -> Unit = {},
-    onPaymentRemindersChange: (Boolean) -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onHome: () -> Unit = {},
     onFriends: () -> Unit = {},
+    onActivity: () -> Unit = {},
     onAddCost: () -> Unit = {},
 ) {
     val colors = CeroTheme.colors
@@ -161,18 +168,6 @@ fun SettingsContent(
         }) {
             RowLabel(stringResource(R.string.default_currency))
         }
-        ListRow(
-            height = 54.dp,
-            leading = {},
-            trailing = { CeroSwitch(checked = state.paymentReminders) },
-            modifier = Modifier.toggleable(
-                value = state.paymentReminders,
-                role = Role.Switch,
-                onValueChange = onPaymentRemindersChange,
-            ),
-        ) {
-            RowLabel(stringResource(R.string.payment_reminders))
-        }
 
         SettingsSectionHeader(R.string.account, Modifier.padding(top = Spacing.lg))
         ListRow(height = 50.dp, onClick = onSignOut, leading = {}, trailing = { Chevron() }) {
@@ -194,7 +189,13 @@ fun SettingsContent(
     }
     CeroTabBar(
         selected = CeroTab.Home,
-        onSelect = { tab -> if (tab == CeroTab.Home) onHome() else if (tab == CeroTab.Friends) onFriends() },
+        onSelect = { tab ->
+                when (tab) {
+                    CeroTab.Home -> onHome()
+                    CeroTab.Friends -> onFriends()
+                    CeroTab.Activity -> onActivity()
+                }
+            },
         onAdd = onAddCost,
         modifier = Modifier.align(Alignment.BottomCenter),
     )
@@ -265,7 +266,7 @@ private fun AppearanceSelector(selected: Appearance, onSelect: (Appearance) -> U
                     .height(28.dp)
                     .clip(CircleShape)
                     .background(if (isSelected) colors.textPrimary else colors.surface)
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = withHaptic(CeroHaptic.Select) { onSelect(option) })
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -287,29 +288,6 @@ private val Appearance.labelRes: Int
         Appearance.Dark -> R.string.appearance_dark
         Appearance.Light -> R.string.appearance_light
     }
-
-@Composable
-private fun CeroSwitch(checked: Boolean) {
-    val colors = CeroTheme.colors
-    val knobSize: Dp = 26.dp
-    val offset by animateDpAsState(if (checked) 20.dp else 0.dp, label = "switch")
-    Box(
-        modifier = Modifier
-            .width(52.dp)
-            .height(32.dp)
-            .clip(CircleShape)
-            .background(if (checked) colors.accent else colors.border)
-            .padding(3.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(start = offset)
-                .size(knobSize)
-                .clip(CircleShape)
-                .background(if (checked) colors.background else colors.textSecondary),
-        )
-    }
-}
 
 @Composable
 private fun RowLabel(text: String, muted: Boolean = false) {

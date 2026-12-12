@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.addfriend
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -190,7 +192,7 @@ private fun MyUsernameCard(
                 .height(44.dp)
                 .clip(CircleShape)
                 .background(colors.textPrimary)
-                .clickable(onClick = onShare)
+                .clickable(onClick = withHaptic(CeroHaptic.Tap, onShare))
                 .padding(horizontal = 18.dp),
             contentAlignment = Alignment.Center,
         ) {

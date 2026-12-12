@@ -20,6 +20,8 @@ import com.crunchy.cero.services.category.CategoryResolver
 import com.crunchy.cero.ui.category.ExpenseCategory
 import com.crunchy.cero.ui.components.AvatarAnimal
 import com.crunchy.cero.ui.components.avatarAnimal
+import com.crunchy.cero.ui.screens.receipt.ReceiptHandoff
+import com.crunchy.cero.ui.screens.receipt.ReceiptResult
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -178,6 +181,7 @@ class AddCostScreenViewModel @AssistedInject constructor(
     private val expenseRepository: ExpenseRepository,
     private val ratesRepository: RatesRepository,
     private val categoryResolver: CategoryResolver,
+    private val receiptHandoff: ReceiptHandoff,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -415,6 +419,34 @@ class AddCostScreenViewModel @AssistedInject constructor(
                 )
             }
         }
+    }
+
+    init {
+        viewModelScope.launch {
+            receiptHandoff.result.filterNotNull().collect(::applyReceipt)
+        }
+    }
+
+    private suspend fun applyReceipt(result: ReceiptResult) {
+        if (expenseId != null) return
+        val currentGroup = groupId.first()
+        if (currentGroup != null && currentGroup != result.groupId) return
+        selectedGroupId.value = result.groupId
+        val memberIds = members.first().map { it.id }
+        form.update {
+            it.copy(
+                amountCents = result.totalCents,
+                description = result.description,
+                currency = result.currency,
+                rateText = null,
+                splitMode = SplitMode.ByItem,
+                customSharesCents = result.sharesCents,
+                excludedIds = memberIds.filter { id -> (result.sharesCents[id] ?: 0L) == 0L }.toSet(),
+                isPickingGroup = false,
+                errorRes = null,
+            )
+        }
+        receiptHandoff.consume(result)
     }
 
     fun openCurrencyPicker() {

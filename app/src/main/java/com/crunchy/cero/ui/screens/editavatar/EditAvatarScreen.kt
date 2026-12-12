@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.editavatar
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -224,7 +226,7 @@ private fun AnimalOption(animal: AvatarAnimal, selected: Boolean, onClick: () ->
             .size(84.dp)
             .clip(CircleShape)
             .border(2.dp, if (selected) CeroTheme.colors.textPrimary else Color.Transparent, CircleShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = withHaptic(CeroHaptic.Select, onClick))
             .semantics { contentDescription = label }
             .padding(6.dp),
         contentAlignment = Alignment.Center,
@@ -253,7 +255,7 @@ private fun BackgroundSwatches(
                     .size(44.dp)
                     .clip(CircleShape)
                     .border(2.dp, if (isSelected) CeroTheme.colors.textPrimary else Color.Transparent, CircleShape)
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(background) })
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = withHaptic(CeroHaptic.Select) { onSelect(background) })
                     .semantics { contentDescription = label }
                     .padding(6.dp),
             ) {
@@ -282,7 +284,7 @@ private fun PhotoButton(
             .height(54.dp)
             .clip(CircleShape)
             .border(1.dp, colors.borderStrong, CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),

@@ -67,7 +67,7 @@ class SemanticCategorizer(
     }
 
     companion object {
-        const val MIN_SIMILARITY = 0.35f
-        const val MIN_MARGIN = 0.03f
+        const val MIN_SIMILARITY = 0.40f
+        const val MIN_MARGIN = 0.05f
     }
 }

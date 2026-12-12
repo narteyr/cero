@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.auth
 
+import com.crunchy.cero.ui.components.withHaptic
+import com.crunchy.cero.ui.components.CeroHaptic
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,13 +65,13 @@ fun AuthenticationScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
-                onClick = { viewModel.signUp(userEmail, userName, passwordState.text.toString()) },
+                onClick = withHaptic(CeroHaptic.Confirm) { viewModel.signUp(userEmail, userName, passwordState.text.toString()) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Sign up")
             }
             OutlinedButton(
-                onClick = { viewModel.signIn(userEmail, passwordState.text.toString()) },
+                onClick = withHaptic(CeroHaptic.Confirm) { viewModel.signIn(userEmail, passwordState.text.toString()) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Sign in")

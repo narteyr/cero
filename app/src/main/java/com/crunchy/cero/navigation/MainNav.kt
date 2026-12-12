@@ -26,7 +26,7 @@ data class AddCostScreenRoute(val groupId: String? = null, val expenseId: String
 
 
 @Serializable
-data object ReceiptScreenRoute: NavKey
+data class ReceiptScreenRoute(val groupId: String): NavKey
 
 
 @Serializable
@@ -51,7 +51,11 @@ data object CreateGroupScreenRoute: NavKey
 
 
 @Serializable
-data class GroupScreenRoute(val groupId: String): NavKey
+data class GroupScreenRoute(val groupId: String, val expenseId: String? = null): NavKey
+
+
+@Serializable
+data object ActivityScreenRoute: NavKey
 
 
 @Serializable

@@ -3,6 +3,8 @@ package com.crunchy.cero.di
 import com.crunchy.cero.data.remote.ExpensesApi
 import com.crunchy.cero.data.remote.ExpensesApiImpl
 import com.crunchy.cero.data.remote.GroupsApi
+import com.crunchy.cero.data.remote.PaymentHandlesApi
+import com.crunchy.cero.data.remote.PaymentHandlesApiImpl
 import com.crunchy.cero.data.remote.GroupsApiImpl
 import com.crunchy.cero.data.remote.UsersApi
 import com.crunchy.cero.data.remote.UsersApiImpl
@@ -36,6 +38,12 @@ class CloudModule {
     @Singleton
     fun provideExpensesApi(supabase: SupabaseClient): ExpensesApi {
         return ExpensesApiImpl(supabase)
+    }
+
+    @Provides
+    @Singleton
+    fun providePaymentHandlesApi(supabase: SupabaseClient): PaymentHandlesApi {
+        return PaymentHandlesApiImpl(supabase)
     }
 
     @Provides

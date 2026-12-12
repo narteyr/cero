@@ -1,5 +1,9 @@
 package com.crunchy.cero.ui.screens.receipt
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
+import com.crunchy.cero.ui.components.rememberHaptic
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,17 +34,21 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,11 +69,14 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchy.cero.R
+import com.crunchy.cero.data.local.entity.DEFAULT_CURRENCY
 import com.crunchy.cero.ui.components.Avatar
 import com.crunchy.cero.ui.components.AvatarStack
 import com.crunchy.cero.ui.components.CaptionText
 import com.crunchy.cero.ui.components.CeroIcon
 import com.crunchy.cero.ui.components.CircleIconButton
+import com.crunchy.cero.ui.components.CurrencyPickerSheet
+import com.crunchy.cero.ui.components.FailureToast
 import com.crunchy.cero.ui.components.ListRow
 import com.crunchy.cero.ui.components.PrimaryButton
 import com.crunchy.cero.ui.components.SearchField
@@ -78,27 +89,190 @@ import kotlin.math.abs
 
 @Composable
 fun ReceiptScreen(
+    groupId: String,
     modifier: Modifier = Modifier,
-    viewModel: ReceiptScreenViewModel = hiltViewModel(),
+    viewModel: ReceiptScreenViewModel = hiltViewModel<ReceiptScreenViewModel, ReceiptScreenViewModel.Factory>(
+        creationCallback = { factory -> factory.create(groupId) },
+    ),
     onBack: () -> Unit = {},
-    onScanAgain: () -> Unit = {},
     onSendSplit: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ReceiptContent(
-        state = state,
-        modifier = modifier,
-        onBack = onBack,
-        onScanAgain = onScanAgain,
-        onToggleEater = viewModel::toggleEater,
-        onSelectEveryone = viewModel::selectEveryone,
-        onClearEaters = viewModel::clearEaters,
-        onModeChange = viewModel::setMode,
-        onSelectPerson = viewModel::selectPerson,
-        onOpenPicker = viewModel::openPicker,
-        onClosePicker = viewModel::closePicker,
-        onSendSplit = onSendSplit,
+    val untitled = stringResource(R.string.receipt_untitled)
+    ReceiptCapture(
+        trigger = state.captureRequest,
+        newPhotoUri = viewModel::newPhotoUri,
+        onImage = viewModel::onImage,
+        onCancel = { if (viewModel.onCaptureCancelled()) onBack() },
     )
+    when (state.phase) {
+        ReceiptPhase.Capturing, ReceiptPhase.Reading -> ReceiptWaiting(
+            isReading = state.phase == ReceiptPhase.Reading,
+            onBack = onBack,
+            modifier = modifier,
+        )
+        ReceiptPhase.Failed -> ReceiptFailed(
+            onBack = onBack,
+            onRetake = viewModel::scanAgain,
+            onTypeItems = viewModel::typeItemsIn,
+            modifier = modifier,
+        )
+        ReceiptPhase.Review -> ReceiptContent(
+            state = state,
+            modifier = modifier,
+            onBack = onBack,
+            onScanAgain = viewModel::scanAgain,
+            onToggleEater = viewModel::toggleEater,
+            onSelectEveryone = viewModel::selectEveryone,
+            onClearEaters = viewModel::clearEaters,
+            onModeChange = viewModel::setMode,
+            onSelectPerson = viewModel::selectPerson,
+            onOpenPicker = viewModel::openPicker,
+            onClosePicker = viewModel::closePicker,
+            onChooseCurrency = viewModel::openCurrencyPicker,
+            onEditItem = viewModel::editItem,
+            onNewItem = viewModel::newItem,
+            onEditExtras = viewModel::editExtras,
+            onEditTotal = viewModel::editTotal,
+            onSaveScan = viewModel::saveScanForTraining,
+            onSendSplit = { if (viewModel.sendSplit(untitled)) onSendSplit() },
+        )
+    }
+    state.edit?.let { edit -> ReceiptEditor(edit = edit, state = state, viewModel = viewModel) }
+    if (state.isPickingCurrency) {
+        CurrencyPickerSheet(
+            selected = state.currency,
+            onSelect = viewModel::selectCurrency,
+            onDismiss = viewModel::closeCurrencyPicker,
+        )
+    }
+}
+
+private val LocalReceiptCurrency = staticCompositionLocalOf { DEFAULT_CURRENCY }
+
+@Composable
+private fun ReceiptEditor(edit: ReceiptEdit, state: ReceiptUiState, viewModel: ReceiptScreenViewModel) {
+    when (edit) {
+        is ReceiptEdit.Item -> {
+            val item = state.items.firstOrNull { it.id == edit.id }
+            ReceiptEditSheet(
+                title = stringResource(if (item == null) R.string.receipt_new_item else R.string.receipt_edit_item),
+                initialName = item?.name.orEmpty(),
+                initialCents = item?.priceCents ?: 0L,
+                currency = state.currency,
+                onSave = viewModel::saveEdit,
+                onDismiss = viewModel::dismissEdit,
+                onDelete = item?.let { { viewModel.deleteItem(it.id) } },
+            )
+        }
+        ReceiptEdit.Extras -> ReceiptEditSheet(
+            title = stringResource(R.string.receipt_edit_service),
+            initialName = null,
+            initialCents = state.serviceCents,
+            currency = state.currency,
+            onSave = viewModel::saveEdit,
+            onDismiss = viewModel::dismissEdit,
+        )
+        ReceiptEdit.Total -> ReceiptEditSheet(
+            title = stringResource(R.string.receipt_edit_total),
+            initialName = null,
+            initialCents = state.totalCents,
+            currency = state.currency,
+            onSave = viewModel::saveEdit,
+            onDismiss = viewModel::dismissEdit,
+        )
+    }
+}
+
+@StringRes
+private fun sendHint(state: ReceiptUiState): Int? = when {
+    state.canSend -> null
+    state.items.isEmpty() -> R.string.receipt_hint_no_items
+    !state.everyItemAssigned -> R.string.receipt_hint_unassigned
+    !state.addsUp || state.totalCents <= 0 -> R.string.receipt_hint_mismatch
+    else -> null
+}
+
+@Composable
+private fun SaveScanRow(saved: Boolean, onClick: () -> Unit) {
+    Text(
+        text = stringResource(if (saved) R.string.receipt_scan_saved else R.string.receipt_save_scan),
+        style = CeroTheme.type.secondary,
+        color = CeroTheme.colors.textSecondary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = !saved, onClick = withHaptic(CeroHaptic.Tap, onClick))
+            .padding(vertical = Spacing.sm),
+    )
+}
+
+@Composable
+private fun AddItemRow(onClick: () -> Unit) {
+    val colors = CeroTheme.colors
+    Text(
+        text = "+ " + stringResource(R.string.receipt_add_item),
+        style = CeroTheme.type.body,
+        color = colors.accentText,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))
+            .padding(vertical = Spacing.md),
+    )
+}
+
+@Composable
+private fun ReceiptWaiting(isReading: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = CeroTheme.colors
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding()
+            .padding(horizontal = Spacing.screenMargin)
+            .padding(top = Spacing.lg),
+    ) {
+        CircleIconButton(icon = R.drawable.ic_back, contentDescription = stringResource(R.string.cd_back), onClick = onBack)
+        if (isReading) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
+            ) {
+                CircularProgressIndicator(color = colors.accent)
+                Text(text = stringResource(R.string.receipt_reading), style = CeroTheme.type.body, color = colors.textSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptFailed(onBack: () -> Unit, onRetake: () -> Unit, onTypeItems: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = CeroTheme.colors
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .safeDrawingPadding()
+            .padding(horizontal = Spacing.screenMargin)
+            .padding(top = Spacing.lg),
+    ) {
+        CircleIconButton(icon = R.drawable.ic_back, contentDescription = stringResource(R.string.cd_back), onClick = onBack)
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
+        ) {
+            FailureToast(
+                title = stringResource(R.string.feedback_receipt_failed),
+                message = stringResource(R.string.feedback_receipt_failed_hint),
+                actionLabel = stringResource(R.string.feedback_retake),
+                onAction = onRetake,
+            )
+            TextAction(text = stringResource(R.string.receipt_type_items), onClick = onTypeItems)
+        }
+    }
 }
 
 @Composable
@@ -114,7 +288,58 @@ fun ReceiptContent(
     onSelectPerson: (personId: String) -> Unit = {},
     onOpenPicker: (itemId: String) -> Unit = {},
     onClosePicker: () -> Unit = {},
+    onChooseCurrency: () -> Unit = {},
+    onEditItem: (String) -> Unit = {},
+    onNewItem: () -> Unit = {},
+    onEditExtras: () -> Unit = {},
+    onEditTotal: () -> Unit = {},
+    onSaveScan: () -> Unit = {},
     onSendSplit: () -> Unit = {},
+) {
+    CompositionLocalProvider(LocalReceiptCurrency provides state.currency) {
+        ReceiptBody(
+            state = state,
+            modifier = modifier,
+            onBack = onBack,
+            onScanAgain = onScanAgain,
+            onToggleEater = onToggleEater,
+            onSelectEveryone = onSelectEveryone,
+            onClearEaters = onClearEaters,
+            onModeChange = onModeChange,
+            onSelectPerson = onSelectPerson,
+            onOpenPicker = onOpenPicker,
+            onClosePicker = onClosePicker,
+            onChooseCurrency = onChooseCurrency,
+            onEditItem = onEditItem,
+            onNewItem = onNewItem,
+            onEditExtras = onEditExtras,
+            onEditTotal = onEditTotal,
+            onSaveScan = onSaveScan,
+            onSendSplit = onSendSplit,
+        )
+    }
+}
+
+@Composable
+private fun ReceiptBody(
+    state: ReceiptUiState,
+    modifier: Modifier,
+    onBack: () -> Unit,
+    onScanAgain: () -> Unit,
+    onToggleEater: (itemId: String, personId: String) -> Unit,
+    onSelectEveryone: (itemId: String) -> Unit,
+    onClearEaters: (itemId: String) -> Unit,
+    onModeChange: (AssignMode) -> Unit,
+    onSelectPerson: (personId: String) -> Unit,
+    onOpenPicker: (itemId: String) -> Unit,
+    onClosePicker: () -> Unit,
+    onChooseCurrency: () -> Unit,
+    onEditItem: (String) -> Unit,
+    onNewItem: () -> Unit,
+    onEditExtras: () -> Unit,
+    onEditTotal: () -> Unit,
+    onSaveScan: () -> Unit,
+    onSendSplit: () -> Unit,
 ) {
     val colors = CeroTheme.colors
     val activePerson = state.activePerson
@@ -126,7 +351,7 @@ fun ReceiptContent(
     ) {
         Column(Modifier.padding(horizontal = Spacing.screenMargin).padding(top = Spacing.lg)) {
             ReceiptTopBar(onBack = onBack, onScanAgain = onScanAgain)
-            ReceiptHeader(state = state, modifier = Modifier.padding(top = 22.dp, bottom = Spacing.lg))
+            ReceiptHeader(state = state, onChooseCurrency = onChooseCurrency, modifier = Modifier.padding(top = 22.dp, bottom = Spacing.lg))
             ModeSelector(selected = state.mode, onSelect = onModeChange)
         }
         if (state.mode == AssignMode.ByPerson && activePerson != null) {
@@ -162,12 +387,22 @@ fun ReceiptContent(
                         item = item,
                         people = state.people,
                         onOpenPicker = { onOpenPicker(item.id) },
+                        onEdit = { onEditItem(item.id) },
                     )
                     else -> ChipItemRow(
                         item = item,
                         people = state.people,
                         onToggle = { personId -> onToggleEater(item.id, personId) },
+                        onEdit = { onEditItem(item.id) },
                     )
+                }
+            }
+            item(key = "add-item") {
+                AddItemRow(onClick = onNewItem)
+            }
+            if (state.canSaveScan) {
+                item(key = "save-scan") {
+                    SaveScanRow(saved = state.scanSaved, onClick = onSaveScan)
                 }
             }
         }
@@ -175,10 +410,25 @@ fun ReceiptContent(
             serviceCents = state.serviceCents,
             totalCents = state.totalCents,
             showEdge = listState.canScrollForward,
+            onEditService = onEditExtras,
+            onEditTotal = onEditTotal,
         )
+        sendHint(state)?.let { hint ->
+            Text(
+                text = stringResource(hint),
+                style = CeroTheme.type.secondary,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.screenMargin)
+                    .padding(top = Spacing.sm),
+            )
+        }
         PrimaryButton(
             text = stringResource(R.string.receipt_send_split, state.groupName),
             onClick = onSendSplit,
+            enabled = state.canSend,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.bottomBarMargin)
@@ -221,7 +471,7 @@ private fun ReceiptTopBar(onBack: () -> Unit, onScanAgain: () -> Unit) {
 }
 
 @Composable
-private fun ReceiptHeader(state: ReceiptUiState, modifier: Modifier = Modifier) {
+private fun ReceiptHeader(state: ReceiptUiState, onChooseCurrency: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -233,15 +483,34 @@ private fun ReceiptHeader(state: ReceiptUiState, modifier: Modifier = Modifier) 
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = state.merchant,
+                text = state.merchant.ifBlank { stringResource(R.string.receipt_untitled) },
                 style = CeroTheme.type.title.copy(lineHeight = 28.sp),
                 color = colors.textPrimary,
             )
-            Text(
-                text = pluralStringResource(R.plurals.receipt_items_found, state.items.size, state.items.size),
-                style = CeroTheme.type.secondary,
-                color = colors.textSecondary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = pluralStringResource(R.plurals.receipt_items_found, state.items.size, state.items.size),
+                    style = CeroTheme.type.secondary,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                val currencyLabel = stringResource(R.string.receipt_cd_currency, state.currency)
+                Text(
+                    text = state.currency,
+                    style = CeroTheme.type.secondary,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .border(1.dp, colors.borderStrong, CircleShape)
+                        .clickable(onClick = withHaptic(CeroHaptic.Tap, onChooseCurrency))
+                        .semantics { contentDescription = currencyLabel }
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
         }
         TallyChip(addsUp = state.addsUp, differenceCents = state.differenceCents)
     }
@@ -265,7 +534,7 @@ private fun TallyChip(addsUp: Boolean, differenceCents: Long) {
             text = if (addsUp) {
                 stringResource(R.string.receipt_adds_up)
             } else {
-                stringResource(R.string.receipt_off_by, formatCents(abs(differenceCents)))
+                stringResource(R.string.receipt_off_by, formatCents(abs(differenceCents), LocalReceiptCurrency.current))
             },
             style = CeroTheme.type.caption.copy(letterSpacing = 0.sp, fontWeight = FontWeight.Medium),
             color = colors.textPrimary,
@@ -294,7 +563,7 @@ private fun ModeSelector(selected: AssignMode, onSelect: (AssignMode) -> Unit) {
                     .height(34.dp)
                     .clip(CircleShape)
                     .background(if (isSelected) colors.textPrimary else colors.surface)
-                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(mode) }),
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = withHaptic(CeroHaptic.Select) { onSelect(mode) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -312,10 +581,22 @@ private fun ModeSelector(selected: AssignMode, onSelect: (AssignMode) -> Unit) {
 }
 
 @Composable
-private fun ItemHeadline(item: ReceiptItem, modifier: Modifier = Modifier) {
+private fun ItemHeadline(item: ReceiptItem, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
     val colors = CeroTheme.colors
+    val editLabel = stringResource(R.string.receipt_cd_edit_item, item.name)
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onEdit != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = withHaptic(CeroHaptic.Tap, onEdit))
+                        .semantics { contentDescription = editLabel }
+                } else {
+                    Modifier
+                }
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -328,7 +609,7 @@ private fun ItemHeadline(item: ReceiptItem, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = formatCents(item.priceCents),
+            text = formatCents(item.priceCents, LocalReceiptCurrency.current),
             style = CeroTheme.type.rowAmount.copy(fontSize = 16.sp),
             color = colors.textPrimary,
             textAlign = TextAlign.End,
@@ -343,14 +624,14 @@ private fun ItemDivider() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipItemRow(item: ReceiptItem, people: List<ReceiptPerson>, onToggle: (String) -> Unit) {
+private fun ChipItemRow(item: ReceiptItem, people: List<ReceiptPerson>, onToggle: (String) -> Unit, onEdit: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         ItemDivider()
         Column(
             modifier = Modifier.padding(vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ItemHeadline(item)
+            ItemHeadline(item, onEdit = onEdit)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -369,6 +650,7 @@ private fun ChipItemRow(item: ReceiptItem, people: List<ReceiptPerson>, onToggle
 
 @Composable
 private fun NameChip(person: ReceiptPerson, selected: Boolean, onToggle: () -> Unit) {
+    val haptic = rememberHaptic()
     val colors = CeroTheme.colors
     Row(
         modifier = Modifier
@@ -381,7 +663,7 @@ private fun NameChip(person: ReceiptPerson, selected: Boolean, onToggle: () -> U
                     Modifier.border(1.dp, colors.borderStrong, CircleShape)
                 },
             )
-            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { checked -> haptic(if (checked) CeroHaptic.ToggleOn else CeroHaptic.ToggleOff); onToggle() })
             .padding(start = 4.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -403,7 +685,7 @@ private fun NameChip(person: ReceiptPerson, selected: Boolean, onToggle: () -> U
 }
 
 @Composable
-private fun SummaryItemRow(item: ReceiptItem, people: List<ReceiptPerson>, onOpenPicker: () -> Unit) {
+private fun SummaryItemRow(item: ReceiptItem, people: List<ReceiptPerson>, onOpenPicker: () -> Unit, onEdit: () -> Unit) {
     val colors = CeroTheme.colors
     val description = stringResource(R.string.receipt_cd_choose_people, item.name)
     Column(Modifier.fillMaxWidth()) {
@@ -412,13 +694,13 @@ private fun SummaryItemRow(item: ReceiptItem, people: List<ReceiptPerson>, onOpe
             modifier = Modifier.padding(vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ItemHeadline(item)
+            ItemHeadline(item, onEdit = onEdit)
             Row(
                 modifier = Modifier
                     .heightIn(min = 38.dp)
                     .clip(CircleShape)
                     .border(1.dp, colors.border, CircleShape)
-                    .clickable(onClickLabel = description, onClick = onOpenPicker)
+                    .clickable(onClickLabel = description, onClick = withHaptic(CeroHaptic.Tap, onOpenPicker))
                     .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -480,7 +762,7 @@ private fun PersonPicker(
                             Modifier.border(1.dp, colors.border, CircleShape)
                         },
                     )
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(person.id) })
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = withHaptic(CeroHaptic.Select) { onSelect(person.id) })
                     .padding(start = 4.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -506,7 +788,7 @@ private fun PersonShareLine(person: ReceiptPerson, shareCents: Long, modifier: M
             color = colors.textPrimary,
         )
         Text(
-            text = stringResource(R.string.receipt_share_so_far, formatCents(shareCents)),
+            text = stringResource(R.string.receipt_share_so_far, formatCents(shareCents, LocalReceiptCurrency.current)),
             style = CeroTheme.type.secondary,
             color = colors.textSecondary,
         )
@@ -520,16 +802,17 @@ private fun PersonModeItemRow(
     person: ReceiptPerson,
     onToggle: () -> Unit,
 ) {
+    val haptic = rememberHaptic()
     val colors = CeroTheme.colors
     val selected = person.id in item.eaterIds
     val eaters = people.filter { it.id in item.eaterIds }
     ListRow(
         height = 64.dp,
-        modifier = Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() }),
+        modifier = Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { checked -> haptic(if (checked) CeroHaptic.ToggleOn else CeroHaptic.ToggleOff); onToggle() }),
         leading = { CheckMark(selected) },
         trailing = {
             Text(
-                text = formatCents(item.priceCents),
+                text = formatCents(item.priceCents, LocalReceiptCurrency.current),
                 style = CeroTheme.type.rowAmount.copy(fontSize = 16.sp),
                 color = if (selected) colors.textPrimary else colors.textSecondary,
             )
@@ -615,6 +898,7 @@ private fun PeoplePickerContent(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = rememberHaptic()
     val colors = CeroTheme.colors
     var query by rememberSaveable { mutableStateOf("") }
     val term = query.removePrefix("@").trim()
@@ -658,7 +942,7 @@ private fun PeoplePickerContent(
                     modifier = Modifier.toggleable(
                         value = selected,
                         role = Role.Checkbox,
-                        onValueChange = { onToggle(person.id) },
+                        onValueChange = { checked -> haptic(if (checked) CeroHaptic.ToggleOn else CeroHaptic.ToggleOff); onToggle(person.id) },
                     ),
                     leading = { Avatar(animal = person.avatar, size = Sizes.avatarPicker) },
                     trailing = { CheckMark(selected) },
@@ -696,7 +980,7 @@ private fun TextAction(text: String, onClick: () -> Unit) {
         color = CeroTheme.colors.accentText,
         modifier = Modifier
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))
             .padding(horizontal = 10.dp, vertical = 8.dp),
     )
 }
@@ -706,7 +990,13 @@ private fun ReceiptPerson.displayName(): String =
     if (isYou) stringResource(R.string.receipt_you) else name
 
 @Composable
-private fun ReceiptSummary(serviceCents: Long, totalCents: Long, showEdge: Boolean) {
+private fun ReceiptSummary(
+    serviceCents: Long,
+    totalCents: Long,
+    showEdge: Boolean,
+    onEditService: () -> Unit,
+    onEditTotal: () -> Unit,
+) {
     val colors = CeroTheme.colors
     val edgeAlpha by animateFloatAsState(if (showEdge) 1f else 0f, label = "summaryEdge")
     Box(Modifier.fillMaxWidth()) {
@@ -716,8 +1006,8 @@ private fun ReceiptSummary(serviceCents: Long, totalCents: Long, showEdge: Boole
                 .background(colors.background)
                 .padding(horizontal = Spacing.screenMargin),
         ) {
-            ServiceRow(serviceCents = serviceCents)
-            TotalRow(totalCents = totalCents)
+            ServiceRow(serviceCents = serviceCents, onClick = onEditService)
+            TotalRow(totalCents = totalCents, onClick = onEditTotal)
         }
         Box(
             modifier = Modifier
@@ -731,9 +1021,9 @@ private fun ReceiptSummary(serviceCents: Long, totalCents: Long, showEdge: Boole
 }
 
 @Composable
-private fun ServiceRow(serviceCents: Long) {
+private fun ServiceRow(serviceCents: Long, onClick: () -> Unit) {
     val colors = CeroTheme.colors
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))) {
         HorizontalDivider(thickness = Sizes.hairline, color = colors.hairline)
         Row(
             modifier = Modifier
@@ -747,15 +1037,15 @@ private fun ServiceRow(serviceCents: Long) {
                 style = CeroTheme.type.secondary,
                 color = colors.textSecondary,
             )
-            Text(text = formatCents(serviceCents), style = CeroTheme.type.secondary, color = colors.textSecondary)
+            Text(text = formatCents(serviceCents, LocalReceiptCurrency.current), style = CeroTheme.type.secondary, color = colors.textSecondary)
         }
     }
 }
 
 @Composable
-private fun TotalRow(totalCents: Long) {
+private fun TotalRow(totalCents: Long, onClick: () -> Unit) {
     val colors = CeroTheme.colors
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))) {
         HorizontalDivider(thickness = Sizes.hairline, color = colors.borderStrong)
         Row(
             modifier = Modifier
@@ -766,7 +1056,7 @@ private fun TotalRow(totalCents: Long) {
         ) {
             CaptionText(stringResource(R.string.receipt_total), modifier = Modifier.padding(bottom = 4.dp))
             Text(
-                text = formatCents(totalCents),
+                text = formatCents(totalCents, LocalReceiptCurrency.current),
                 style = CeroTheme.type.rowAmount.copy(fontSize = 24.sp, lineHeight = 28.sp),
                 color = colors.textPrimary,
             )

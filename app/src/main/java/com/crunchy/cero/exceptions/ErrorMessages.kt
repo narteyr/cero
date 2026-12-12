@@ -40,6 +40,8 @@ fun Throwable.toMessageRes(): Int = when (this) {
         InvalidExpenseException.Reason.RATE_INVALID -> R.string.error_expense_rate
     }
     is RatesUnavailableException -> R.string.error_rates_unavailable
+    is UnsettledBalancesException -> R.string.error_unsettled_balances
+    is ReceiptUnreadableException -> R.string.feedback_receipt_failed
     is IOException -> R.string.error_no_internet
     is HttpRequestException -> R.string.error_no_internet
     is HttpRequestTimeoutException -> R.string.error_timeout

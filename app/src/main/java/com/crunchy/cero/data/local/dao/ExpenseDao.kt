@@ -20,8 +20,63 @@ data class OwedRow(
     val cents: Long,
 )
 
+data class ActivityRow(
+    val id: String,
+    val groupId: String,
+    val groupName: String,
+    val isDirect: Boolean,
+    val currency: String,
+    val description: String,
+    val amountCents: Long,
+    val paidBy: String,
+    val isSettlement: Boolean,
+    val category: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val isDeleted: Boolean,
+    val myShareCents: Long,
+    val counterpartId: String?,
+)
+
 @Dao
 interface ExpenseDao {
+
+    @Query("""
+        SELECT Expenses.id AS id, Expenses.groupId AS groupId, UserGroup.name AS groupName,
+            UserGroup.isDirect AS isDirect, UserGroup.currency AS currency,
+            Expenses.description AS description, Expenses.amountCents AS amountCents, Expenses.paidBy AS paidBy,
+            Expenses.isSettlement AS isSettlement, Expenses.category AS category,
+            Expenses.createdAt AS createdAt, Expenses.updatedAt AS updatedAt, Expenses.isDeleted AS isDeleted,
+            COALESCE((
+                SELECT SUM(share.amountCents) FROM ExpenseShares AS share
+                WHERE share.expenseId = Expenses.id AND share.userId = :me
+                    AND (share.isDeleted = 0 OR Expenses.isDeleted = 1)
+            ), 0) AS myShareCents,
+            (
+                SELECT share.userId FROM ExpenseShares AS share
+                WHERE share.expenseId = Expenses.id AND share.userId != Expenses.paidBy
+                ORDER BY share.isDeleted LIMIT 1
+            ) AS counterpartId
+        FROM Expenses
+        INNER JOIN UserGroup ON UserGroup.id = Expenses.groupId
+        WHERE UserGroup.isDeleted = 0 AND EXISTS (
+            SELECT 1 FROM GroupMembers AS member
+            WHERE member.groupId = Expenses.groupId AND member.userId = :me AND member.isDeleted = 0
+        )
+        ORDER BY MAX(Expenses.createdAt, Expenses.updatedAt) DESC
+        LIMIT :limit
+    """)
+    fun getActivity(me: String, limit: Int): Flow<List<ActivityRow>>
+
+    @Query("""
+        SELECT MAX(MAX(Expenses.createdAt, Expenses.updatedAt)) FROM Expenses
+        INNER JOIN UserGroup ON UserGroup.id = Expenses.groupId
+        WHERE Expenses.paidBy != :me AND UserGroup.isDeleted = 0 AND EXISTS (
+            SELECT 1 FROM GroupMembers AS member
+            WHERE member.groupId = Expenses.groupId AND member.userId = :me AND member.isDeleted = 0
+        )
+    """)
+    fun getLatestActivityFromOthers(me: String): Flow<Long?>
 
     @Query("""
         SELECT groupId, otherId, SUM(cents) AS cents FROM (

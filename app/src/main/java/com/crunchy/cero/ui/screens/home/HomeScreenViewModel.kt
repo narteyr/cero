@@ -14,10 +14,12 @@ import com.crunchy.cero.services.BalanceService
 import com.crunchy.cero.services.GroupService
 import com.crunchy.cero.services.UserService
 import com.crunchy.cero.services.sync.SyncService
+import com.crunchy.cero.services.sync.SyncStatus
 import com.crunchy.cero.ui.components.AvatarAnimal
 import com.crunchy.cero.ui.components.avatarAnimal
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jan.supabase.exceptions.HttpRequestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,7 @@ data class OpenBalance(
     val groupId: String = id,
     val currency: String = DEFAULT_CURRENCY,
     val homeCents: Long? = amountCents,
+    val avatar: AvatarAnimal? = null,
 )
 
 data class HomeUiState(
@@ -108,6 +111,7 @@ class HomeScreenViewModel @Inject constructor(
     private data class RefreshState(
         val isRefreshing: Boolean = false,
         val isOffline: Boolean = false,
+        val isSyncing: Boolean = false,
         @StringRes val errorRes: Int? = null,
     )
 
@@ -123,12 +127,19 @@ class HomeScreenViewModel @Inject constructor(
 
     private val friendsWithMoney = combine(groupService.friends(), money, ::Pair)
 
+    private val syncState = combine(refreshState, syncService.status) { refresh, status ->
+        refresh.copy(
+            isSyncing = status == SyncStatus.Syncing,
+            isOffline = status == SyncStatus.Offline,
+        )
+    }
+
     val uiState: StateFlow<HomeUiState> = combine(
         userService.currentUser(),
         groupRepository.getAll(),
         groupMemberRepository.getAllMemberNames(),
         friendsWithMoney,
-        refreshState,
+        syncState,
     ) { me, groups, memberNames, (friends, money), refresh ->
         val netByGroup = money.netByGroup
         val myId = me?.id
@@ -166,6 +177,7 @@ class HomeScreenViewModel @Inject constructor(
                 amountCents = abs(net),
                 direction = net.toDirection(),
                 isGroup = false,
+                avatar = friend.avatarAnimal,
             )
         }
 
@@ -173,7 +185,7 @@ class HomeScreenViewModel @Inject constructor(
             username = me?.userName.orEmpty(),
             avatar = me?.avatarAnimal ?: AvatarAnimal.Fox,
             balances = groupRows + friendRows,
-            isRefreshing = refresh.isRefreshing,
+            isRefreshing = refresh.isRefreshing || refresh.isSyncing && groupRows.isEmpty() && friendRows.isEmpty(),
             isOffline = refresh.isOffline,
             syncErrorRes = refresh.errorRes,
             homeCurrency = money.homeCurrency,
@@ -192,7 +204,7 @@ class HomeScreenViewModel @Inject constructor(
             val error = syncService.sync().exceptionOrNull()
             refreshState.value = when (error) {
                 null -> RefreshState()
-                is HttpRequestException -> RefreshState(isOffline = true)
+                is HttpRequestException, is HttpRequestTimeoutException -> RefreshState()
                 else -> RefreshState(errorRes = error.toMessageRes())
             }
         }

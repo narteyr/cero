@@ -8,11 +8,13 @@ import com.crunchy.cero.data.local.SyncTable
 import com.crunchy.cero.data.remote.ExpenseRecord
 import com.crunchy.cero.data.remote.ExpensesApi
 import com.crunchy.cero.data.remote.GroupsApi
+import com.crunchy.cero.data.remote.PaymentHandlesApi
 import com.crunchy.cero.data.remote.UsersApi
 import com.crunchy.cero.data.remote.toDto
 import com.crunchy.cero.data.repository.ExpenseRepository
 import com.crunchy.cero.data.repository.GroupMemberRepository
 import com.crunchy.cero.data.repository.GroupRepository
+import com.crunchy.cero.data.repository.PaymentHandleRepository
 import com.crunchy.cero.data.repository.UserRepository
 import com.crunchy.cero.di.ApplicationScope
 import com.crunchy.cero.exceptions.NotSignedInException
@@ -21,6 +23,9 @@ import io.github.jan.supabase.exceptions.RestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -28,6 +33,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+
+sealed interface SyncStatus {
+    data object Idle : SyncStatus
+    data object Syncing : SyncStatus
+    data class Synced(val at: Long, val changesPushed: Int) : SyncStatus
+    data object Offline : SyncStatus
+    data class Failed(val error: Throwable) : SyncStatus
+}
 
 @Singleton
 class SyncService @Inject constructor(
@@ -39,15 +52,27 @@ class SyncService @Inject constructor(
     private val groupsApi: GroupsApi,
     private val expenseRepository: ExpenseRepository,
     private val expensesApi: ExpensesApi,
+    private val paymentHandleRepository: PaymentHandleRepository,
+    private val paymentHandlesApi: PaymentHandlesApi,
     private val cursorStore: SyncCursorStore,
     private val database: AppDatabase,
+    private val pushScheduler: PushScheduler,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
 
     private val mutex = Mutex()
 
+    private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
+    val status: StateFlow<SyncStatus> = _status.asStateFlow()
+
+    @Volatile
+    var lastSyncedAt: Long = 0L
+        private set
+
     fun requestPush() {
-        scope.launch { push() }
+        scope.launch {
+            if (push().exceptionOrNull().isNetworkError()) pushScheduler.schedule()
+        }
     }
 
     fun requestSync() {
@@ -55,12 +80,31 @@ class SyncService @Inject constructor(
     }
 
     suspend fun sync(): Result<Unit> {
+        _status.value = SyncStatus.Syncing
         val pushed = push()
+        if (pushed.exceptionOrNull().isNetworkError()) {
+            pushScheduler.schedule()
+        }
         val pulled = pull()
-        return if (pushed.isFailure) pushed else pulled
+        val result = if (pushed.isFailure) pushed.map { } else pulled
+        _status.value = result.fold(
+            onSuccess = {
+                lastSyncedAt = System.currentTimeMillis()
+                SyncStatus.Synced(lastSyncedAt, pushed.getOrDefault(0))
+            },
+            onFailure = { error ->
+                when {
+                    error.isNetworkError() -> SyncStatus.Offline
+                    error is NotSignedInException -> SyncStatus.Idle
+                    else -> SyncStatus.Failed(error)
+                }
+            },
+        )
+        return result
     }
 
     suspend fun wipeLocalData() = mutex.withLock {
+        pushScheduler.cancel()
         withContext(Dispatchers.IO) { database.clearAllTables() }
         cursorStore.clear()
     }
@@ -72,6 +116,7 @@ class SyncService @Inject constructor(
             pullMembers(me)
             pullExpenses(me)
             pullShares(me)
+            pullHandles(me)
             Result.success(Unit)
         } catch (e: RestException) {
             Log.w(TAG, "pull rejected: ${e.message}")
@@ -122,15 +167,16 @@ class SyncService @Inject constructor(
         }
     }
 
-    suspend fun push(): Result<Unit> = mutex.withLock {
+    suspend fun push(): Result<Int> = mutex.withLock {
         val me = sessionStore.currentUserId.first() ?: return@withLock Result.failure(NotSignedInException())
         try {
-            pushMe(me)
-            pushGroups()
+            var pushed = pushMe(me)
+            pushed += pushGroups()
             pushMembers(me)
-            pushExpenses()
+            pushed += pushExpenses()
             pushShares()
-            Result.success(Unit)
+            pushed += pushHandles(me)
+            Result.success(pushed)
         } catch (e: HttpRequestException) {
             Log.i(TAG, "push stopped, offline")
             Result.failure(e)
@@ -140,29 +186,31 @@ class SyncService @Inject constructor(
         }
     }
 
-    private suspend fun pushMe(me: String) {
+    private suspend fun pushMe(me: String): Int =
         userRepository.getUnsynced()
             .filter { it.id == me }
-            .forEach { user ->
+            .count { user ->
                 try {
                     usersApi.updateProfile(user.id, user.avatar, user.updatedAt)
                     userRepository.markSyncedIfUnchanged(user)
+                    true
                 } catch (e: RestException) {
                     Log.w(TAG, "user ${user.id} rejected: ${e.message}")
+                    false
                 }
             }
-    }
 
-    private suspend fun pushGroups() {
-        groupRepository.getUnsynced().forEach { group ->
+    private suspend fun pushGroups(): Int =
+        groupRepository.getUnsynced().count { group ->
             try {
                 groupsApi.upsertGroup(group.toDto())
                 groupRepository.markSyncedIfUnchanged(group)
+                true
             } catch (e: RestException) {
                 Log.w(TAG, "group ${group.id} rejected: ${e.message}")
+                false
             }
         }
-    }
 
     private suspend fun pushMembers(me: String) {
         groupMemberRepository.getUnsynced()
@@ -177,16 +225,17 @@ class SyncService @Inject constructor(
             }
     }
 
-    private suspend fun pushExpenses() {
-        expenseRepository.getUnsyncedExpenses().forEach { expense ->
+    private suspend fun pushExpenses(): Int =
+        expenseRepository.getUnsyncedExpenses().count { expense ->
             try {
                 expensesApi.upsertExpense(expense.toDto())
                 expenseRepository.markSyncedIfUnchanged(expense)
+                true
             } catch (e: RestException) {
                 Log.w(TAG, "expense ${expense.id} rejected: ${e.message}")
+                false
             }
         }
-    }
 
     private suspend fun pushShares() {
         expenseRepository.getUnsyncedShares().forEach { share ->
@@ -197,6 +246,34 @@ class SyncService @Inject constructor(
                 Log.w(TAG, "share ${share.expenseId}/${share.userId} rejected: ${e.message}")
             }
         }
+    }
+
+    private suspend fun pushHandles(me: String): Int =
+        paymentHandleRepository.getUnsynced()
+            .filter { it.userId == me }
+            .count { handle ->
+                try {
+                    paymentHandlesApi.upsert(handle.toDto())
+                    paymentHandleRepository.markSyncedIfUnchanged(handle)
+                    true
+                } catch (e: RestException) {
+                    Log.w(TAG, "handle ${handle.methodId} rejected: ${e.message}")
+                    false
+                }
+            }
+
+    private suspend fun pullHandles(me: String) {
+        val records = try {
+            paymentHandlesApi.visibleHandles(HANDLE_LIMIT)
+        } catch (e: RestException) {
+            Log.w(TAG, "handles rejected: ${e.message}")
+            return
+        }
+        val knownUsers = ensureUsers(records.map { it.userId })
+        paymentHandleRepository.replaceFromServer(
+            me,
+            records.filter { it.userId in knownUsers }.map { it.toEntity() },
+        )
     }
 
     private suspend fun pullExpenses(me: String) {
@@ -256,5 +333,9 @@ class SyncService @Inject constructor(
     private companion object {
         const val TAG = "Sync"
         const val PAGE_SIZE = 100L
+        const val HANDLE_LIMIT = 1_000L
     }
 }
+
+private fun Throwable?.isNetworkError(): Boolean =
+    this is HttpRequestException || this is HttpRequestTimeoutException

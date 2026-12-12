@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="handle_sheet_title">Your %1$s</string>
+    <string name="handle_sheet_hint">username</string>
+    <string name="handle_sheet_preview">Friends will open %1$s</string>
+    <string name="handle_sheet_empty">Group members will see this when they pay you.</string>
+    <string name="handle_sheet_invalid">That doesn\'t look like a %1$s username.</string>
+    <string name="handle_sheet_save">Save</string>
+    <string name="handle_sheet_remove">Remove</string>
+</resources>

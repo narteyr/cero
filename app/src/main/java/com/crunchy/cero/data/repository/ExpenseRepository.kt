@@ -1,5 +1,6 @@
 package com.crunchy.cero.data.repository
 
+import com.crunchy.cero.data.local.dao.ActivityRow
 import com.crunchy.cero.data.local.dao.BalanceRow
 import com.crunchy.cero.data.local.dao.ExpenseDao
 import com.crunchy.cero.data.local.dao.OwedRow
@@ -43,6 +44,10 @@ class ExpenseRepository @Inject constructor(
     suspend fun saveExpensesFromServer(expenses: List<Expense>) = expenseDao.upsertExpensesFromServer(expenses)
 
     suspend fun saveSharesFromServer(shares: List<ExpenseShare>) = expenseDao.upsertSharesFromServer(shares)
+
+    fun getActivity(me: String, limit: Int): Flow<List<ActivityRow>> = expenseDao.getActivity(me, limit)
+
+    fun getLatestActivityFromOthers(me: String): Flow<Long?> = expenseDao.getLatestActivityFromOthers(me)
 
     fun getMyBalances(me: String): Flow<List<BalanceRow>> = expenseDao.getMyBalances(me)
 

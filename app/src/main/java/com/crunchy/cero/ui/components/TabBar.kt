@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import com.crunchy.cero.R
 import com.crunchy.cero.ui.theme.CeroTheme
 import com.crunchy.cero.ui.theme.Spacing
+
+val LocalHasNewActivity = compositionLocalOf { false }
 
 enum class CeroTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     Home(R.string.tab_home, R.drawable.ic_home),
@@ -115,10 +120,12 @@ fun CeroTabBar(
                     .selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                val hasNewActivity = LocalHasNewActivity.current
                 CeroTab.entries.forEach { tab ->
                     TabItem(
                         tab = tab,
                         isSelected = tab == selected,
+                        showDot = tab == CeroTab.Activity && tab != selected && hasNewActivity,
                         style = style,
                         onClick = { onSelect(tab) },
                         modifier = Modifier.weight(1f),
@@ -137,7 +144,9 @@ private fun TabItem(
     style: TabBarStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showDot: Boolean = false,
 ) {
+    val newDescription = stringResource(R.string.activity_cd_new)
     val lens by animateColorAsState(if (isSelected) style.lens else Color.Transparent, label = "lens")
     val content by animateColorAsState(if (isSelected) style.selected else style.unselected, label = "content")
     Column(
@@ -145,11 +154,24 @@ private fun TabItem(
             .fillMaxHeight()
             .clip(LensShape)
             .background(lens)
-            .selectable(selected = isSelected, role = Role.Tab, onClick = onClick),
+            .selectable(selected = isSelected, role = Role.Tab, onClick = withHaptic(CeroHaptic.Select, onClick))
+            .then(if (showDot) Modifier.semantics { stateDescription = newDescription } else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CeroIcon(icon = tab.icon, size = 20.dp, tint = content)
+        Box {
+            CeroIcon(icon = tab.icon, size = 20.dp, tint = content)
+            if (showDot) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 3.dp, y = (-2).dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(CeroTheme.colors.accent),
+                )
+            }
+        }
         Spacer(Modifier.height(3.dp))
         Text(
             text = stringResource(tab.label),
@@ -171,7 +193,7 @@ private fun AddButton(onClick: () -> Unit) {
             .shadow(elevation = 12.dp, shape = CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(CircleShape)
             .background(colors.accent.copy(alpha = 0.94f))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = withHaptic(CeroHaptic.Tap, onClick))
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {

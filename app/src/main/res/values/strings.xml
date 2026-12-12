@@ -28,6 +28,7 @@
     <string name="error_expense_shares_mismatch">The shares don\'t add up to the total.</string>
     <string name="error_expense_rate">Enter the exchange rate to convert this cost.</string>
     <string name="error_expense_not_member">Everyone in the split must be in the group.</string>
+    <string name="error_unsettled_balances">Settle all your balances before deleting your account.</string>
     <string name="error_rates_unavailable">Exchange rates aren\'t available right now. Try again later.</string>
     <string name="error_no_internet">No internet connection. Check your connection and try again.</string>
     <string name="error_timeout">The server took too long to respond. Try again.</string>
@@ -43,6 +44,7 @@
     <string name="you_owe">You owe</string>
     <string name="from_zero_across_balances">from zero, across %1$d balances</string>
     <string name="logo_wordmark">cero</string>
+    <string name="splash_tagline">Everyone back to zero.</string>
     <string name="open_balances">Open balances</string>
     <string name="new_group">New group</string>
     <string name="cd_add_friend_by_username">Add a friend by username</string>
@@ -100,7 +102,6 @@
     <string name="currency_none_found">No currency matches that</string>
     <string name="group_currency">Currency</string>
     <string name="group_currency_locked">Can\'t be changed later</string>
-    <string name="payment_reminders">Payment reminders</string>
     <string name="account">Account</string>
     <string name="sign_out">Sign out</string>
     <string name="delete_account">Delete account</string>

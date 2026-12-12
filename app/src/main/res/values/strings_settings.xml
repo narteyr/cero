@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_body">Your login, avatar and payment handles are removed for good. Past expenses stay in your groups under \"Deleted user\" so everyone\'s history still adds up.</string>
+    <string name="delete_account_confirm">Delete account</string>
+    <string name="delete_account_deleting">Deleting…</string>
+    <string name="delete_account_cancel">Keep my account</string>
+    <string name="delete_account_unsettled_title">Settle up first</string>
+    <plurals name="delete_account_unsettled_body">
+        <item quantity="one">You still have %1$d open balance. Settle it so nobody is left out of pocket, then try again.</item>
+        <item quantity="other">You still have %1$d open balances. Settle them so nobody is left out of pocket, then try again.</item>
+    </plurals>
+    <string name="delete_account_unsettled_generic">You still have open balances. Settle them so nobody is left out of pocket, then try again.</string>
+    <string name="delete_account_ok">Got it</string>
+</resources>

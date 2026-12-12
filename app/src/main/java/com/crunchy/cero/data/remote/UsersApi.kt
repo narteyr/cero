@@ -8,4 +8,5 @@ interface UsersApi {
     suspend fun getMyUser(): User?
     suspend fun updateProfile(userId: String, avatar: String?, updatedAt: Long)
     suspend fun usersByIds(ids: List<String>): List<User>
+    suspend fun deleteMyAccount()
 }

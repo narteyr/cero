@@ -37,6 +37,10 @@ class UsersApiImpl @Inject constructor(private val supabase: SupabaseClient): Us
         }
     }
 
+    override suspend fun deleteMyAccount() {
+        supabase.postgrest.rpc("delete_my_account")
+    }
+
     override suspend fun usersByIds(ids: List<String>): List<User> {
         if (ids.isEmpty()) return emptyList()
         return supabase.from("users")

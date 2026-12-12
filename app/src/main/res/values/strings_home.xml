@@ -3,4 +3,8 @@
     <string name="home_empty_title">Bring your friends</string>
     <string name="home_empty_body">Add a friend or start a group to split your first cost.</string>
     <string name="home_empty_cta">Add a friend</string>
+    <plurals name="home_across_balances">
+        <item quantity="one">across %1$d balance</item>
+        <item quantity="other">across %1$d balances</item>
+    </plurals>
 </resources>

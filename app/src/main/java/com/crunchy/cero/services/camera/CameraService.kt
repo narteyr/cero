@@ -4,5 +4,6 @@ import android.net.Uri
 
 interface CameraService {
     fun newPhotoUri(): Uri
-    suspend fun capture(): Result<Uri>
+    fun discard(uri: Uri)
+    fun clear()
 }

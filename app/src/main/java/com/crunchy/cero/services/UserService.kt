@@ -14,6 +14,7 @@ import com.crunchy.cero.exceptions.UserNotFoundException
 import com.crunchy.cero.exceptions.InvalidEmailException
 import com.crunchy.cero.exceptions.InvalidPasswordException
 import com.crunchy.cero.exceptions.UserNameTakenException
+import com.crunchy.cero.exceptions.UnsettledBalancesException
 import com.crunchy.cero.data.repository.UserRepository
 import com.crunchy.cero.services.auth.AuthService
 import com.crunchy.cero.services.auth.CredentialsValidator
@@ -137,6 +138,27 @@ class UserService @Inject constructor(
         }.await()
     }
 
+    suspend fun deleteAccount(): Result<Unit> = appScope.async {
+        try {
+            syncService.push()
+            usersApi.deleteMyAccount()
+        } catch (e: RestException) {
+            val unsettled = e.message.orEmpty().contains(UNSETTLED_BALANCES) || e.error.contains(UNSETTLED_BALANCES)
+            return@async Result.failure(if (unsettled) UnsettledBalancesException() else e)
+        } catch (e: HttpRequestException) {
+            return@async Result.failure(e)
+        } catch (e: HttpRequestTimeoutException) {
+            return@async Result.failure(e)
+        }
+        syncService.wipeLocalData()
+        try {
+            authService.signOut()
+        } catch (e: RestException) {
+        }
+        sessionStore.clear()
+        Result.success(Unit)
+    }.await()
+
     private suspend fun mapSignUpError(e: AuthRestException, credentials: Credentials): Throwable =
         when (e.errorCode) {
             AuthErrorCode.UserAlreadyExists, AuthErrorCode.EmailExists ->
@@ -169,3 +191,4 @@ class UserService @Inject constructor(
     data class Credentials(val email: String, val userName: String)
 }
 
+private const val UNSETTLED_BALANCES = "unsettled_balances"

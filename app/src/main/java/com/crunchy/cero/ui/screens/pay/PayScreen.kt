@@ -1,41 +1,35 @@
 package com.crunchy.cero.ui.screens.pay
 
-import androidx.compose.animation.core.Animatable
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,30 +42,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchy.cero.R
+import com.crunchy.cero.services.payments.PaymentLauncher
 import com.crunchy.cero.ui.components.Avatar
 import com.crunchy.cero.ui.components.CeroIcon
 import com.crunchy.cero.ui.components.ListRow
+import com.crunchy.cero.ui.components.PaymentBadge
 import com.crunchy.cero.ui.components.ScreenTopBar
 import com.crunchy.cero.ui.components.SectionHeader
 import com.crunchy.cero.ui.components.TitleSubtitle
 import com.crunchy.cero.ui.components.currencySymbol
 import com.crunchy.cero.ui.components.formatCents
 import com.crunchy.cero.ui.screens.paymentmethods.PaymentMethod
-import com.crunchy.cero.ui.theme.BricolageGrotesque
 import com.crunchy.cero.ui.theme.CeroTheme
 import com.crunchy.cero.ui.theme.Sizes
 import com.crunchy.cero.ui.theme.Spacing
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
-private val KnobSize = 56.dp
-private const val CONFIRM_THRESHOLD = 0.85f
 
 @Composable
 fun PayScreen(
@@ -87,6 +77,9 @@ fun PayScreen(
     onContinue: (PaymentMethod) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val note = stringResource(R.string.pay_note, state.groupName.ifBlank { state.payeeName })
     PayContent(
         state = state,
         modifier = modifier,
@@ -95,6 +88,13 @@ fun PayScreen(
         onConfirm = {
             viewModel.confirm()
             onPaymentConfirmed(state.selectedMethod)
+            val link = viewModel.paymentLink(note)
+            if (link != null) {
+                scope.launch {
+                    delay(OPEN_APP_DELAY_MS)
+                    viewModel.onLaunchResult(PaymentLauncher.open(context, link))
+                }
+            }
         },
         onContinue = { onContinue(state.selectedMethod) },
         onReset = viewModel::reset,
@@ -143,6 +143,14 @@ fun PayContent(
                     color = colors.textSecondary,
                 )
             }
+            if (state.payeeHasNoApps && state.payeeName.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.pay_no_apps, state.payeeName),
+                    style = CeroTheme.type.secondary,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.sm, start = 4.dp, end = 4.dp),
+                )
+            }
             Column(Modifier.selectableGroup()) {
                 state.methods.forEach { method ->
                     PayMethodRow(
@@ -174,13 +182,21 @@ fun PayContent(
                 else -> stringResource(R.string.pay_slide_to_pay, method.name)
             }
             SlideToConfirm(label = label, confirmed = state.isConfirmed, onConfirm = onConfirm)
+            if (state.openFailedFor != null) {
+                Text(
+                    text = stringResource(R.string.pay_open_failed, state.openFailedFor),
+                    style = CeroTheme.type.secondary,
+                    color = colors.errorText,
+                    modifier = Modifier.padding(top = Spacing.sm),
+                )
+            }
             if (state.isConfirmed) {
                 Box(
                     modifier = Modifier
                         .padding(top = Spacing.xs)
                         .fillMaxWidth()
                         .height(Sizes.iconButton)
-                        .clickable(onClick = onContinue),
+                        .clickable(onClick = withHaptic(CeroHaptic.Tap, onContinue)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -197,7 +213,7 @@ fun PayContent(
                     modifier = Modifier
                         .height(Sizes.iconButton)
                         .clip(CircleShape)
-                        .clickable(onClick = onReset)
+                        .clickable(onClick = withHaptic(CeroHaptic.Tap, onReset))
                         .padding(horizontal = Spacing.md),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -290,34 +306,12 @@ private fun PayMethodRow(
             selected = selected,
             enabled = enabled,
             role = Role.RadioButton,
-            onClick = onClick,
+            onClick = withHaptic(CeroHaptic.Select, onClick),
         ),
-        leading = { PayBadge(method.badge) },
+        leading = { PaymentBadge(methodId = method.id, fallbackLetter = method.badge, size = Sizes.avatarPicker, cornerRadius = 12.dp) },
         trailing = { SelectionMark(selected) },
     ) {
         TitleSubtitle(title = method.name, subtitle = subtitle)
-    }
-}
-
-@Composable
-private fun PayBadge(letter: String) {
-    val colors = CeroTheme.colors
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier = Modifier
-            .size(Sizes.avatarPicker)
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.border, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = letter,
-            fontFamily = BricolageGrotesque,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
-            color = colors.textPrimary,
-        )
     }
 }
 
@@ -343,105 +337,6 @@ private fun SelectionMark(selected: Boolean) {
     }
 }
 
-@Composable
-private fun SlideToConfirm(
-    label: String,
-    confirmed: Boolean,
-    onConfirm: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = CeroTheme.colors
-    val density = LocalDensity.current
-    val currentOnConfirm by rememberUpdatedState(onConfirm)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .clip(CircleShape)
-            .background(colors.surface)
-            .border(1.dp, colors.border, CircleShape)
-            .padding(4.dp),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val maxPx = with(density) { (maxWidth - KnobSize).toPx() }.coerceAtLeast(0f)
-            val offset = remember { Animatable(if (confirmed) maxPx else 0f) }
-            val scope = rememberCoroutineScope()
-            LaunchedEffect(confirmed, maxPx) {
-                offset.animateTo(if (confirmed) maxPx else 0f)
-            }
-            Box(
-                Modifier
-                    .width(KnobSize + with(density) { offset.value.toDp() })
-                    .height(KnobSize)
-                    .clip(CircleShape)
-                    .background(colors.accent.copy(alpha = 0.22f)),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = label,
-                    style = CeroTheme.type.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = colors.textPrimary,
-                )
-                if (!confirmed) {
-                    CeroIcon(icon = R.drawable.ic_pay_chevrons, size = 22.dp, tint = colors.textMuted)
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(offset.value.roundToInt(), 0) }
-                    .size(KnobSize)
-                    .clip(CircleShape)
-                    .background(colors.accent)
-                    .semantics {
-                        contentDescription = label
-                        role = Role.Button
-                        if (!confirmed) {
-                            onClick {
-                                currentOnConfirm()
-                                true
-                            }
-                        }
-                    }
-                    .pointerInput(confirmed, maxPx) {
-                        if (!confirmed) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    scope.launch {
-                                        if (offset.value > maxPx * CONFIRM_THRESHOLD) {
-                                            offset.animateTo(maxPx)
-                                            currentOnConfirm()
-                                        } else {
-                                            offset.animateTo(0f)
-                                        }
-                                    }
-                                },
-                                onDragCancel = { scope.launch { offset.animateTo(0f) } },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                scope.launch {
-                                    offset.snapTo((offset.value + dragAmount).coerceIn(0f, maxPx))
-                                }
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                CeroIcon(
-                    icon = if (confirmed) R.drawable.ic_check else R.drawable.ic_pay_arrow_right,
-                    size = 22.dp,
-                    tint = colors.onAccent,
-                )
-            }
-        }
-    }
-}
-
 @Preview(showBackground = true, backgroundColor = 0xFF1A1B1A, widthDp = 390, heightDp = 844)
 @Composable
 private fun PayDarkPreview() {
@@ -459,3 +354,5 @@ private fun PayLightPreview() {
 private fun PayConfirmedDarkPreview() {
     CeroTheme(darkTheme = true) { PayContent(state = SamplePayUiState.copy(isConfirmed = true)) }
 }
+
+private const val OPEN_APP_DELAY_MS = 450L

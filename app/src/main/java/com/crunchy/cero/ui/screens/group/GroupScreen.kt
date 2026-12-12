@@ -14,12 +14,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +68,7 @@ import kotlin.math.abs
 fun GroupScreen(
     groupId: String,
     modifier: Modifier = Modifier,
+    openExpenseId: String? = null,
     viewModel: GroupScreenViewModel = hiltViewModel<GroupScreenViewModel, GroupScreenViewModel.Factory>(
         creationCallback = { factory -> factory.create(groupId) },
     ),
@@ -72,8 +80,16 @@ fun GroupScreen(
     onScanReceipt: () -> Unit = {},
     onHome: () -> Unit = {},
     onFriends: () -> Unit = {},
+    onActivity: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var openedExpense by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openExpenseId, state.expenses) {
+        if (openedExpense || openExpenseId == null) return@LaunchedEffect
+        val expense = state.expenses.firstOrNull { it.id == openExpenseId } ?: return@LaunchedEffect
+        openedExpense = true
+        viewModel.openExpense(expense)
+    }
     GroupContent(
         state = state,
         modifier = modifier,
@@ -92,6 +108,7 @@ fun GroupScreen(
         onRemindEveryone = viewModel::remindEveryone,
         onHome = onHome,
         onFriends = onFriends,
+        onActivity = onActivity,
         onUndo = viewModel::undo,
         onUndoTimeout = viewModel::dismissUndo,
     )
@@ -127,6 +144,7 @@ fun GroupContent(
     onUndoTimeout: () -> Unit = {},
     onHome: () -> Unit = {},
     onFriends: () -> Unit = {},
+    onActivity: () -> Unit = {},
 ) {
     val colors = CeroTheme.colors
     Box(
@@ -203,7 +221,13 @@ fun GroupContent(
         }
         CeroTabBar(
             selected = CeroTab.Home,
-            onSelect = { tab -> if (tab == CeroTab.Home) onHome() else if (tab == CeroTab.Friends) onFriends() },
+            onSelect = { tab ->
+                when (tab) {
+                    CeroTab.Home -> onHome()
+                    CeroTab.Friends -> onFriends()
+                    CeroTab.Activity -> onActivity()
+                }
+            },
             onAdd = onAddCost,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -284,7 +308,11 @@ private fun GroupDial(state: GroupUiState, modifier: Modifier = Modifier) {
             }
             drawGroupSegments(segments, unit)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            modifier = Modifier.width(116.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(
                 text = label.uppercase(),
                 style = CeroTheme.type.caption.copy(fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 1.4.sp),
@@ -294,6 +322,10 @@ private fun GroupDial(state: GroupUiState, modifier: Modifier = Modifier) {
                 text = amount,
                 style = CeroTheme.type.dialAmount.copy(fontSize = 32.sp, lineHeight = 32.sp),
                 color = colors.textPrimary,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center,
+                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 32.sp),
             )
         }
     }

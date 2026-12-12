@@ -1,5 +1,6 @@
 package com.crunchy.cero.ui.components
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,6 +84,10 @@ fun CeroToast(
     onAction: () -> Unit = {},
 ) {
     val colors = CeroTheme.colors
+    val haptic = rememberHaptic()
+    LaunchedEffect(title, message, tone) {
+        haptic(if (tone == ToastTone.Success) CeroHaptic.Confirm else CeroHaptic.Reject)
+    }
     val badgeColor: Color
     val badgeTint: Color
     when (tone) {
@@ -146,7 +151,7 @@ fun CeroToast(
                     .heightIn(min = 44.dp)
                     .widthIn(min = 44.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = onAction)
+                    .clickable(role = Role.Button, onClick = withHaptic(CeroHaptic.Tap, onAction))
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -216,6 +221,8 @@ fun FailureToast(
 @Composable
 fun FieldErrorText(message: String, modifier: Modifier = Modifier) {
     val colors = CeroTheme.colors
+    val haptic = rememberHaptic()
+    LaunchedEffect(message) { haptic(CeroHaptic.Reject) }
     Row(
         modifier = modifier
             .semantics { liveRegion = LiveRegionMode.Polite }

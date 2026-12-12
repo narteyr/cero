@@ -1,11 +1,14 @@
 package com.crunchy.cero.ui.screens.home
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -37,10 +41,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,9 +77,12 @@ import com.crunchy.cero.ui.components.formatCents
 import com.crunchy.cero.ui.components.memberSummary
 import com.crunchy.cero.ui.theme.BricolageGrotesque
 import com.crunchy.cero.ui.theme.CeroTheme
+import com.crunchy.cero.ui.theme.Palette
 import com.crunchy.cero.ui.theme.Sizes
 import com.crunchy.cero.ui.theme.Spacing
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun HomeScreen(
@@ -82,6 +90,7 @@ fun HomeScreen(
     viewModel: HomeScreenViewModel = hiltViewModel(),
     onAddCost: () -> Unit = {},
     onAddFriend: () -> Unit = {},
+    onActivity: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onNewGroup: () -> Unit = {},
     onOpenBalance: (OpenBalance) -> Unit = {},
@@ -92,6 +101,7 @@ fun HomeScreen(
         modifier = modifier,
         onAddCost = onAddCost,
         onAddFriend = onAddFriend,
+        onActivity = onActivity,
         onOpenSettings = onOpenSettings,
         onNewGroup = onNewGroup,
         onOpenBalance = onOpenBalance,
@@ -107,6 +117,7 @@ fun HomeContent(
     onRefresh: () -> Unit = {},
     onAddCost: () -> Unit = {},
     onAddFriend: () -> Unit = {},
+    onActivity: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onNewGroup: () -> Unit = {},
     onOpenBalance: (OpenBalance) -> Unit = {},
@@ -169,7 +180,7 @@ fun HomeContent(
                     Row(
                         modifier = Modifier
                             .height(44.dp)
-                            .clickable(onClick = onNewGroup),
+                            .clickable(onClick = withHaptic(CeroHaptic.Tap, onNewGroup)),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -200,7 +211,7 @@ fun HomeContent(
                 state.balances.forEachIndexed { index, balance ->
                     BalanceRow(
                         balance = balance,
-                        dotColor = segmentColor(balance, index, state.balances, rowDot = true),
+                        dotColor = segmentColor(balance, index, state.balances),
                         onClick = { onOpenBalance(balance) },
                     )
                 }
@@ -215,7 +226,13 @@ fun HomeContent(
         }
         CeroTabBar(
             selected = CeroTab.Home,
-            onSelect = { tab -> if (tab == CeroTab.Friends) onAddFriend() },
+            onSelect = { tab ->
+                when (tab) {
+                    CeroTab.Friends -> onAddFriend()
+                    CeroTab.Activity -> onActivity()
+                    CeroTab.Home -> Unit
+                }
+            },
             onAdd = onAddCost,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -273,7 +290,7 @@ private fun HomeHeader(state: HomeUiState, onAddFriend: () -> Unit, onOpenSettin
                 size = Sizes.avatarHeader,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(onClickLabel = settingsLabel, onClick = onOpenSettings)
+                    .clickable(onClickLabel = settingsLabel, onClick = withHaptic(CeroHaptic.Tap, onOpenSettings))
                     .semantics { contentDescription = settingsLabel },
             )
         }
@@ -294,20 +311,33 @@ fun CeroLogo(modifier: Modifier = Modifier) {
     }
 }
 
+private val SegmentPalette = listOf(
+    Palette.Lilac,
+    Palette.Pink,
+    Palette.Butter,
+    Palette.Mint,
+    Palette.Sky,
+    Palette.Apricot,
+)
+
 @Composable
-private fun segmentColor(
-    balance: OpenBalance,
-    index: Int,
-    all: List<OpenBalance>,
-    rowDot: Boolean,
-): Color {
-    val colors = CeroTheme.colors
-    if (balance.direction == BalanceDirection.Settled) return colors.border
-    if (balance.direction == BalanceDirection.YouOwe) {
-        return if (rowDot) colors.textPrimary else if (colors.isDark) colors.textPrimary else Color.White
+private fun segmentColor(balance: OpenBalance, index: Int, all: List<OpenBalance>): Color {
+    if (balance.direction == BalanceDirection.Settled) return CeroTheme.colors.border
+    val openIndex = all.take(index).count { it.direction != BalanceDirection.Settled }
+    return SegmentPalette[openIndex % SegmentPalette.size]
+}
+
+private data class DialSegment(val startAngle: Float, val sweep: Float)
+
+private fun dialSegments(balances: List<OpenBalance>): List<DialSegment>? {
+    val total = balances.sumOf { it.homeCents ?: 0L }.toFloat()
+    if (total <= 0f) return null
+    val available = 360f - SEGMENT_GAP * balances.size
+    var start = -90f + SEGMENT_GAP / 2f
+    return balances.map { balance ->
+        val sweep = (balance.homeCents ?: 0L) / total * available
+        DialSegment(start, sweep).also { start += sweep + SEGMENT_GAP }
     }
-    val owedIndex = all.take(index).count { it.direction == BalanceDirection.OwesYou }
-    return if (owedIndex % 2 == 0) colors.accent else colors.accent.copy(alpha = 0.55f)
 }
 
 @Composable
@@ -320,110 +350,168 @@ private fun BalanceDial(
     modifier: Modifier = Modifier,
 ) {
     val colors = CeroTheme.colors
-    val segmentColors = balances.mapIndexed { index, balance -> segmentColor(balance, index, balances, rowDot = false) }
-    Box(modifier = modifier.size(320.dp), contentAlignment = Alignment.Center) {
+    val segmentColors = balances.mapIndexed { index, balance -> segmentColor(balance, index, balances) }
+    val segments = dialSegments(balances)
+    val hasBand = colors.dialBand.alpha > 0f
+    val ringBackground = if (hasBand) colors.dialBand else colors.background
+    Box(modifier = modifier.size(DIAL_SIZE.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val unit = size.minDimension / 320f
+            val unit = size.minDimension / DIAL_SIZE
             drawTicks(colors.dialTick, colors.textMuted, unit)
-            drawPointer(colors.textPrimary, unit)
-            val hasBand = colors.dialBand.alpha > 0f
             if (hasBand) {
-                drawCircle(colors.dialBand, radius = 126f * unit, style = Stroke(20f * unit))
+                drawCircle(colors.dialBand, radius = SEGMENT_RADIUS * unit, style = Stroke(20f * unit))
             }
-            drawSegments(balances, segmentColors, unit, strokeWidth = (if (hasBand) 10f else 12f) * unit)
-            drawCircle(colors.hairline, radius = 104f * unit, style = Stroke(1f * unit))
+            if (segments != null) {
+                drawSegments(balances, segments, segmentColors, ringBackground, unit)
+            }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CaptionText(
-                stringResource(
+        if (segments != null) {
+            balances.forEachIndexed { index, balance ->
+                val segment = segments[index]
+                if (balance.direction != BalanceDirection.Settled && segment.sweep >= MIN_BADGE_SWEEP) {
+                    val angle = Math.toRadians((segment.startAngle + segment.sweep / 2f).toDouble())
+                    SegmentBadge(
+                        balance = balance,
+                        color = segmentColors[index],
+                        borderColor = ringBackground,
+                        modifier = Modifier.offset(
+                            x = (SEGMENT_RADIUS * cos(angle)).toFloat().dp,
+                            y = (SEGMENT_RADIUS * sin(angle)).toFloat().dp,
+                        ),
+                    )
+                }
+            }
+        }
+        val openCount = balances.count { it.direction != BalanceDirection.Settled }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(
+                text = stringResource(
                     when {
                         netCents > 0 -> R.string.you_are_owed
                         netCents < 0 -> R.string.you_owe
                         else -> R.string.all_settled
                     }
-                )
+                ).uppercase(),
+                style = CeroTheme.type.caption.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 1.6.sp),
+                color = colors.textSecondary,
             )
             DisplayAmount(cents = abs(netCents), currency = currency)
-            when {
-                hasMissingRates -> CaptionText(stringResource(R.string.home_missing_rates))
-                isConverted -> CaptionText(stringResource(R.string.home_converted_to, currency))
+            val subtitle = when {
+                hasMissingRates -> stringResource(R.string.home_missing_rates)
+                openCount > 0 && isConverted ->
+                    pluralStringResource(R.plurals.home_across_balances, openCount, openCount) + " · " +
+                        stringResource(R.string.home_converted_to, currency)
+                openCount > 0 -> pluralStringResource(R.plurals.home_across_balances, openCount, openCount)
+                else -> null
+            }
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = CeroTheme.type.secondary.copy(fontSize = 12.sp, lineHeight = 14.5.sp),
+                    color = colors.textSecondary,
+                )
             }
         }
     }
 }
 
 private fun DrawScope.drawTicks(minor: Color, major: Color, unit: Float) {
-    val radius = 150f * unit
+    val radius = 151f * unit
     for (i in 0 until 120) {
-        val angle = i * 3f
         val isMajor = i % 10 == 0
-        rotate(angle) {
-            val half = (if (isMajor) 5f else 3f) * unit
+        rotate(i * 3f) {
+            val half = (if (isMajor) 5f else 2.8f) * unit
             drawLine(
                 color = if (isMajor) major else minor,
                 start = Offset(center.x, center.y - radius - half),
                 end = Offset(center.x, center.y - radius + half),
-                strokeWidth = 1.6f * unit,
+                strokeWidth = (if (isMajor) 2.4f else 1.3f) * unit,
             )
         }
     }
 }
 
-private fun DrawScope.drawPointer(color: Color, unit: Float) {
-    val path = Path().apply {
-        moveTo(center.x, 26f * unit)
-        lineTo(center.x + 5f * unit, 18f * unit)
-        lineTo(center.x - 5f * unit, 18f * unit)
-        close()
+@Composable
+private fun SegmentBadge(balance: OpenBalance, color: Color, borderColor: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(3.dp, borderColor, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        val avatar = balance.avatar
+        if (!balance.isGroup && avatar != null) {
+            Image(
+                painter = painterResource(avatar.face),
+                contentDescription = null,
+                modifier = Modifier.size(28.dp).clip(CircleShape),
+            )
+        } else {
+            CeroIcon(icon = R.drawable.ic_friends, size = 18.dp, tint = Palette.Ink)
+        }
     }
-    drawPath(path, color)
 }
 
 private fun DrawScope.drawSegments(
     balances: List<OpenBalance>,
+    segments: List<DialSegment>,
     segmentColors: List<Color>,
+    ringBackground: Color,
     unit: Float,
-    strokeWidth: Float,
 ) {
-    val total = balances.sumOf { it.homeCents ?: 0L }.toFloat()
-    if (total <= 0f) return
-    val gap = 4.32f
-    val available = 360f - gap * balances.size
-    val radius = 126f * unit
+    val radius = SEGMENT_RADIUS * unit
     val topLeft = Offset(center.x - radius, center.y - radius)
     val arcSize = Size(radius * 2, radius * 2)
-    var start = -90f + gap / 2f
     balances.forEachIndexed { index, balance ->
-        val sweep = (balance.homeCents ?: 0L) / total * available
+        val segment = segments[index]
         drawArc(
             color = segmentColors[index],
-            startAngle = start,
-            sweepAngle = sweep,
+            startAngle = segment.startAngle,
+            sweepAngle = segment.sweep,
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(strokeWidth),
+            style = Stroke(12f * unit),
         )
-        start += sweep + gap
+        if (balance.direction == BalanceDirection.YouOwe) {
+            drawArc(
+                color = ringBackground,
+                startAngle = segment.startAngle + 1f,
+                sweepAngle = (segment.sweep - 2f).coerceAtLeast(0f),
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(6f * unit),
+            )
+        }
     }
 }
+
+private const val DIAL_SIZE = 320f
+private const val SEGMENT_RADIUS = 126f
+private const val SEGMENT_GAP = 4.32f
+private const val MIN_BADGE_SWEEP = 14f
 
 @Composable
 private fun DisplayAmount(cents: Long, currency: String) {
     val type = CeroTheme.type
     val colors = CeroTheme.colors
     val affix = SpanStyle(
-        fontSize = 24.sp,
+        fontSize = 20.sp,
         color = colors.textSecondary,
         letterSpacing = 0.sp,
     )
     Text(
         text = buildAnnotatedString {
             withStyle(affix) { append(currencySymbol(currency)) }
-            withStyle(SpanStyle(fontSize = 60.sp, color = colors.textPrimary)) { append((cents / 100).toString()) }
+            withStyle(SpanStyle(fontSize = 50.sp, color = colors.textPrimary, letterSpacing = (-1.5).sp)) {
+                append("%,d".format(cents / 100))
+            }
             withStyle(affix) { append(".%02d".format(cents % 100)) }
         },
-        style = type.displayAmount.copy(lineHeight = 60.sp),
+        style = type.displayAmount.copy(lineHeight = 50.sp),
     )
 }
 

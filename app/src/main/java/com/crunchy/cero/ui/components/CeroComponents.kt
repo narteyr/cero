@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -63,7 +64,7 @@ fun CircleIconButton(
         .clip(CircleShape)
     Box(
         modifier = (if (bordered) base.border(1.dp, colors.border, CircleShape) else base)
-            .clickable(onClick = onClick),
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick)),
         contentAlignment = Alignment.Center,
     ) {
         CeroIcon(icon = icon, size = iconSize, contentDescription = contentDescription)
@@ -77,14 +78,16 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     height: Dp = Sizes.mainButtonHeight,
     @DrawableRes leadingIcon: Int? = null,
+    enabled: Boolean = true,
 ) {
     val colors = CeroTheme.colors
     Row(
         modifier = modifier
             .height(height)
+            .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
             .background(colors.accent)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = withHaptic(CeroHaptic.Confirm, onClick)),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -107,7 +110,7 @@ fun OutlinePillButton(
             .height(44.dp)
             .clip(CircleShape)
             .border(1.dp, colors.borderStrong, CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -181,7 +184,7 @@ fun ListRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height - Sizes.hairline)
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+                .then(if (onClick != null) Modifier.clickable(onClick = withHaptic(CeroHaptic.Tap, onClick)) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

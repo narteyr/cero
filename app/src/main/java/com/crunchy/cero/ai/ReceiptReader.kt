@@ -9,7 +9,9 @@ interface ReceiptReader {
 data class ScannedReceipt(
     val merchant: String?,
     val items: List<ScannedItem>,
-    val totalCents: Long?,
+    val subtotalCents: Long?,
+    val extrasCents: Long,
+    val totalCents: Long,
     val currency: String?,
 )
 

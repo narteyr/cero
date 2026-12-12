@@ -1,10 +1,5 @@
 package com.crunchy.cero.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +11,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -27,58 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.crunchy.cero.R
 import com.crunchy.cero.ui.category.ExpenseCategory
 import com.crunchy.cero.ui.theme.CeroTheme
 import com.crunchy.cero.ui.theme.Spacing
-
-@Composable
-fun CategoryChip(
-    category: ExpenseCategory,
-    showSuggestedHint: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = CeroTheme.colors
-    val label = stringResource(category.label)
-    val description = stringResource(R.string.category_cd_chip, label)
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.surface)
-                .border(1.dp, colors.border, CircleShape)
-                .clickable(onClick = onClick)
-                .semantics { contentDescription = description }
-                .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Crossfade(targetState = category, label = "category") { shown ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CategoryTile(category = shown, size = 28.dp)
-                    Text(text = stringResource(shown.label), style = CeroTheme.type.body, color = colors.textPrimary)
-                }
-            }
-            CeroIcon(icon = R.drawable.ic_addcost_chevron_down, size = 16.dp, tint = colors.textSecondary)
-        }
-        AnimatedVisibility(visible = showSuggestedHint, enter = fadeIn(), exit = fadeOut()) {
-            Text(
-                text = stringResource(R.string.category_suggested),
-                style = CeroTheme.type.caption,
-                color = colors.textMuted,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,7 +82,7 @@ private fun CategoryOption(category: ExpenseCategory, isSelected: Boolean, onCli
         modifier = Modifier
             .width(76.dp)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),

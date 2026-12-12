@@ -6,6 +6,7 @@ import com.crunchy.cero.data.local.dao.GroupMemberDao
 import com.crunchy.cero.data.local.dao.GroupsDao
 import com.crunchy.cero.data.local.dao.ExchangeRateDao
 import com.crunchy.cero.data.local.dao.ExpenseDao
+import com.crunchy.cero.data.local.dao.PaymentHandleDao
 import com.crunchy.cero.data.local.dao.UserDao
 import dagger.Module
 import dagger.Provides
@@ -45,6 +46,11 @@ class DatabaseModule {
     @Provides
     fun provideExpenseDao(appDatabase: AppDatabase) : ExpenseDao {
         return appDatabase.expenseDao()
+    }
+
+    @Provides
+    fun providePaymentHandleDao(appDatabase: AppDatabase): PaymentHandleDao {
+        return appDatabase.paymentHandleDao()
     }
 
     @Provides

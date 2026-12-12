@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activity_title">Activity</string>
+    <string name="activity_new">New</string>
+    <string name="activity_today">Today</string>
+    <string name="activity_yesterday">Yesterday</string>
+    <string name="activity_you_paid">You paid</string>
+    <string name="activity_member_paid">%1$s paid</string>
+    <string name="activity_edited">Edited</string>
+    <string name="activity_deleted">Deleted</string>
+    <string name="activity_removed">removed</string>
+    <string name="activity_paid_you">%1$s paid you</string>
+    <string name="activity_you_paid_member">You paid %1$s</string>
+    <string name="activity_member_paid_member">%1$s paid %2$s</string>
+    <string name="activity_empty_title">No activity yet</string>
+    <string name="activity_empty_body">Expenses and payments in your groups will show up here.</string>
+    <string name="activity_cd_new">New activity</string>
+</resources>

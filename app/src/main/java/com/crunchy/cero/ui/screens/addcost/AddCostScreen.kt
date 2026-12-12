@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.addcost
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,6 +33,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +71,8 @@ import com.crunchy.cero.ui.components.Avatar
 import com.crunchy.cero.ui.components.CaptionText
 import com.crunchy.cero.ui.components.CeroIcon
 import com.crunchy.cero.ui.components.CircleIconButton
-import com.crunchy.cero.ui.components.CategoryChip
+import com.crunchy.cero.ui.category.ExpenseCategory
+import com.crunchy.cero.ui.components.CategoryTile
 import com.crunchy.cero.ui.components.CategoryPickerSheet
 import com.crunchy.cero.ui.components.CurrencyPickerSheet
 import com.crunchy.cero.ui.components.FieldErrorText
@@ -90,7 +95,7 @@ fun AddCostScreen(
         creationCallback = { factory -> factory.create(groupId, expenseId) },
     ),
     onClose: () -> Unit = {},
-    onScanReceipt: () -> Unit = {},
+    onScanReceipt: (String) -> Unit = {},
     onAddCost: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,7 +107,7 @@ fun AddCostScreen(
         onAmountDigitsChange = viewModel::onAmountDigitsChange,
         onDescriptionChange = viewModel::onDescriptionChange,
         onChooseCategory = viewModel::openCategoryPicker,
-        onScanReceipt = onScanReceipt,
+        onScanReceipt = { state.groupId?.let(onScanReceipt) ?: viewModel.openGroupPicker() },
         onSelectPayer = viewModel::selectPayer,
         onSelectSplitMode = viewModel::selectSplitMode,
         onToggleMember = viewModel::toggleMember,
@@ -192,12 +197,11 @@ fun AddCostContent(
                         onUseMarketRate = onUseMarketRate,
                     )
                 }
-                DescriptionField(value = state.description, onValueChange = onDescriptionChange)
-                CategoryChip(
+                DescriptionField(
+                    value = state.description,
                     category = state.category,
-                    showSuggestedHint = !state.categoryPicked && state.description.isNotBlank(),
-                    onClick = onChooseCategory,
-                    modifier = Modifier.padding(top = 4.dp),
+                    onValueChange = onDescriptionChange,
+                    onCategoryClick = onChooseCategory,
                 )
             }
             ScanReceiptButton(
@@ -270,7 +274,7 @@ private fun AddCostTopBar(groupName: String, onClose: () -> Unit, onChooseGroup:
                     .height(Sizes.iconButton)
                     .clip(CircleShape)
                     .border(1.dp, colors.border, CircleShape)
-                    .clickable(onClickLabel = groupLabel, role = Role.Button, onClick = onChooseGroup)
+                    .clickable(onClickLabel = groupLabel, role = Role.Button, onClick = withHaptic(CeroHaptic.Tap, onChooseGroup))
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -326,22 +330,41 @@ private fun AmountField(cents: Long, currency: String, onDigitsChange: (String) 
 }
 
 @Composable
-private fun DescriptionField(value: String, onValueChange: (String) -> Unit) {
+private fun DescriptionField(
+    value: String,
+    category: ExpenseCategory,
+    onValueChange: (String) -> Unit,
+    onCategoryClick: () -> Unit,
+) {
     val colors = CeroTheme.colors
     val textStyle = CeroTheme.type.body.copy(fontWeight = FontWeight.Normal, textAlign = TextAlign.Center)
+    val categoryDescription = stringResource(R.string.category_cd_chip, stringResource(category.label))
     Column(
         modifier = Modifier.width(IntrinsicSize.Max),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Row(
+            modifier = Modifier.padding(bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+        Crossfade(
+            targetState = category,
+            label = "category",
+            modifier = Modifier
+                .clip(RoundedCornerShape(9.dp))
+                .clickable(onClick = withHaptic(CeroHaptic.Tap, onCategoryClick))
+                .semantics { contentDescription = categoryDescription },
+        ) { shown ->
+            CategoryTile(category = shown, size = 28.dp)
+        }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
             cursorBrush = SolidColor(colors.accent),
             textStyle = textStyle.copy(color = colors.textPrimary),
-            modifier = Modifier
-                .width(IntrinsicSize.Max)
-                .padding(bottom = 6.dp),
+            modifier = Modifier.width(IntrinsicSize.Max),
             decorationBox = { innerTextField ->
                 Box(contentAlignment = Alignment.Center) {
                     if (value.isEmpty()) {
@@ -355,6 +378,8 @@ private fun DescriptionField(value: String, onValueChange: (String) -> Unit) {
                 }
             },
         )
+        Spacer(Modifier.size(28.dp))
+        }
         HorizontalDivider(thickness = Sizes.hairline, color = colors.borderStrong)
     }
 }
@@ -368,7 +393,7 @@ private fun ScanReceiptButton(onClick: () -> Unit, modifier: Modifier = Modifier
             .clip(CircleShape)
             .background(colors.surface)
             .border(1.dp, colors.borderStrong, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = withHaptic(CeroHaptic.Tap, onClick))
             .padding(horizontal = Spacing.xl),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -447,7 +472,7 @@ private fun PayerChip(member: CostMember?, expanded: Boolean, onClick: () -> Uni
             .clip(CircleShape)
             .background(colors.surface)
             .border(1.dp, colors.hairline, CircleShape)
-            .clickable(role = Role.DropdownList, onClick = onClick)
+            .clickable(role = Role.DropdownList, onClick = withHaptic(CeroHaptic.Tap, onClick))
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(start = 5.dp, end = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -482,7 +507,7 @@ private fun PayerMenuItem(member: CostMember, selected: Boolean, onClick: () -> 
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) colors.surface else Color.Transparent)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = withHaptic(CeroHaptic.Select, onClick))
             .padding(horizontal = 10.dp, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -553,7 +578,7 @@ private fun SplitOption(label: String, selected: Boolean, onClick: () -> Unit) {
             .height(36.dp)
             .clip(CircleShape)
             .background(if (selected) colors.textPrimary else colors.surface)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(role = Role.Tab, onClick = withHaptic(CeroHaptic.Select, onClick))
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -740,7 +765,7 @@ private fun CurrencyChip(currency: String, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .border(1.dp, colors.borderStrong, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))
             .semantics { contentDescription = label }
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
@@ -771,7 +796,7 @@ private fun ConversionSection(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onEditRate)
+                .clickable(onClick = withHaptic(CeroHaptic.Tap, onEditRate))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
         return
@@ -810,7 +835,7 @@ private fun ConversionSection(
                 color = colors.accentText,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onUseMarketRate)
+                    .clickable(onClick = withHaptic(CeroHaptic.Tap, onUseMarketRate))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }

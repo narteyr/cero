@@ -16,6 +16,8 @@ class SemanticCategorizerTest {
         MediaPipeTextEmbeddingEngine(InstrumentationRegistry.getInstrumentation().targetContext)
     )
 
+    private val resolver = CategoryResolver(memory = { emptyList() }, semantic = categorizer)
+
     private val cases = listOf(
         "apples" to ExpenseCategory.Groceries,
         "bananas and yoghurt" to ExpenseCategory.Groceries,
@@ -29,6 +31,9 @@ class SemanticCategorizerTest {
         "new sofa" to ExpenseCategory.Home,
         "escape room" to ExpenseCategory.Fun,
         "sneakers" to ExpenseCategory.Shopping,
+        "headphones" to ExpenseCategory.Shopping,
+        "pasta and tomatoes" to ExpenseCategory.Groceries,
+        "train to Vienna" to ExpenseCategory.Transport,
         "random stuff" to ExpenseCategory.General,
         "for Anna" to ExpenseCategory.General,
     )
@@ -37,7 +42,7 @@ class SemanticCategorizerTest {
     fun classifiesByMeaning() = runBlocking {
         val failures = cases.mapNotNull { (text, expected) ->
             val ranked = categorizer.rank(text)
-            val actual = categorizer.classify(text) ?: ExpenseCategory.General
+            val actual = resolver.suggest(null, text)
             Log.i("SemanticTest", "$text -> $actual | " + ranked.take(3).joinToString { "${it.category}=%.3f".format(it.similarity) })
             if (actual != expected) "$text: expected $expected, got $actual" else null
         }

@@ -1,9 +1,7 @@
 package com.crunchy.cero.ui.screens.paymentmethods
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,14 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,10 +25,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.crunchy.cero.R
 import com.crunchy.cero.ui.components.CeroIcon
 import com.crunchy.cero.ui.components.ListRow
+import com.crunchy.cero.ui.components.PaymentBadge
 import com.crunchy.cero.ui.components.ScreenTopBar
 import com.crunchy.cero.ui.components.SearchField
 import com.crunchy.cero.ui.components.SectionHeader
-import com.crunchy.cero.ui.theme.BricolageGrotesque
 import com.crunchy.cero.ui.theme.CeroTheme
 import com.crunchy.cero.ui.theme.Spacing
 
@@ -44,13 +40,26 @@ fun PaymentMethodsScreen(
     onPaymentMethod: (PaymentMethod) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val editor by viewModel.editor.collectAsStateWithLifecycle()
     PaymentMethodsContent(
         state = state,
         modifier = modifier,
         onBack = onBack,
         onQueryChange = viewModel::onQueryChange,
-        onPaymentMethod = onPaymentMethod,
+        onPaymentMethod = { method ->
+            viewModel.openEditor(method)
+            onPaymentMethod(method)
+        },
     )
+    editor?.let { current ->
+        HandleEditorSheet(
+            editor = current,
+            onDraftChange = viewModel::onDraftChange,
+            onSave = viewModel::saveHandle,
+            onRemove = viewModel::removeHandle,
+            onDismiss = viewModel::closeEditor,
+        )
+    }
 }
 
 @Composable
@@ -123,7 +132,7 @@ private fun PaymentMethodRow(method: PaymentMethod, onClick: () -> Unit) {
     ListRow(
         height = 54.dp,
         onClick = onClick,
-        leading = { PaymentBadge(method.badge) },
+        leading = { PaymentBadge(methodId = method.id, fallbackLetter = method.badge, size = 34.dp, cornerRadius = 10.dp) },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (method.handle != null) {
@@ -144,28 +153,6 @@ private fun PaymentMethodRow(method: PaymentMethod, onClick: () -> Unit) {
         },
     ) {
         Text(text = method.name, style = CeroTheme.type.body, color = colors.textPrimary)
-    }
-}
-
-@Composable
-private fun PaymentBadge(letter: String) {
-    val colors = CeroTheme.colors
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.border, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = letter,
-            fontFamily = BricolageGrotesque,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = colors.textPrimary,
-        )
     }
 }
 

@@ -4,7 +4,7 @@
     <string name="pay_you_pay">You pay %1$s, for %2$s</string>
     <string name="pay_brings_to_zero">This brings the two of you to zero</string>
     <string name="pay_pay_with">Pay with</string>
-    <string name="pay_found_on_phone">Found on this phone</string>
+    <string name="pay_found_on_phone">Their saved apps</string>
     <string name="pay_opens_with">Opens with %1$s to %2$s</string>
     <string name="pay_cash_subtitle">No app, just record that you paid</string>
     <string name="pay_slide_to_pay">Slide to pay with %1$s</string>
@@ -13,4 +13,7 @@
     <string name="pay_recorded_cash">Recorded as paid in cash</string>
     <string name="pay_continue">Continue: come back to Cero</string>
     <string name="pay_reset_slider">Reset the slider</string>
+    <string name="pay_note">Cero · %1$s</string>
+    <string name="pay_open_failed">Couldn\'t open %1$s. Try another way to pay.</string>
+    <string name="pay_no_apps">%1$s hasn\'t added a payment app yet. You can still settle in cash.</string>
 </resources>

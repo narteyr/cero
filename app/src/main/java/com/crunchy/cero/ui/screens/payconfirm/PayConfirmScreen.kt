@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.payconfirm
 
+import com.crunchy.cero.ui.components.CeroHaptic
+import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -279,7 +281,7 @@ private fun OutlineButton(text: String, onClick: () -> Unit) {
             .height(54.dp)
             .clip(CircleShape)
             .border(1.dp, colors.borderStrong, CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Text(text = text, style = CeroTheme.type.body, color = colors.textPrimary)
@@ -295,7 +297,7 @@ private fun InvertedButton(text: String, onClick: () -> Unit) {
             .height(Sizes.mainButtonHeight)
             .clip(CircleShape)
             .background(colors.textPrimary)
-            .clickable(onClick = onClick),
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Text(text = text, style = CeroTheme.type.button, color = colors.background)
@@ -308,7 +310,7 @@ private fun TextLinkButton(text: String, onClick: () -> Unit) {
         modifier = Modifier
             .height(Sizes.iconButton)
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(onClick = withHaptic(CeroHaptic.Tap, onClick))
             .padding(horizontal = Spacing.md),
         contentAlignment = Alignment.Center,
     ) {

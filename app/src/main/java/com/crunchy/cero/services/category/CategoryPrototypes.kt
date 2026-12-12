@@ -11,6 +11,8 @@ object CategoryPrototypes {
             "pizza delivery",
             "drinks at the bar",
             "takeaway food",
+            "sushi",
+            "burgers and fries",
         ),
         ExpenseCategory.Groceries to listOf(
             "groceries",
@@ -41,6 +43,8 @@ object CategoryPrototypes {
             "household items",
             "kitchen utensils",
             "repairs around the house",
+            "sofa",
+            "lamp and decorations",
         ),
         ExpenseCategory.Bills to listOf(
             "monthly rent",
@@ -57,6 +61,8 @@ object CategoryPrototypes {
             "museum entry",
             "bowling night",
             "festival passes",
+            "games night",
+            "night out with friends",
         ),
         ExpenseCategory.Shopping to listOf(
             "new clothes",

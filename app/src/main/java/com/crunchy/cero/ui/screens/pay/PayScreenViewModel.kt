@@ -3,9 +3,16 @@ package com.crunchy.cero.ui.screens.pay
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crunchy.cero.data.local.entity.DEFAULT_CURRENCY
+import com.crunchy.cero.data.local.entity.PaymentHandle
 import com.crunchy.cero.data.repository.GroupRepository
+import com.crunchy.cero.data.repository.PaymentHandleRepository
+import com.crunchy.cero.services.payments.PaymentApps
 import com.crunchy.cero.data.repository.UserRepository
 import com.crunchy.cero.services.UserService
+import com.crunchy.cero.services.payments.LaunchResult
+import com.crunchy.cero.services.payments.PaymentLink
+import com.crunchy.cero.services.payments.PaymentLinks
+import com.crunchy.cero.services.payments.PaymentRequest
 import com.crunchy.cero.ui.components.AvatarAnimal
 import com.crunchy.cero.ui.components.avatarAnimal
 import com.crunchy.cero.ui.screens.paymentmethods.PaymentMethod
@@ -35,8 +42,19 @@ data class PayUiState(
     val isConfirmed: Boolean,
     val isDirectGroup: Boolean = false,
     val currency: String = DEFAULT_CURRENCY,
+    val openFailedFor: String? = null,
+    val payeeHasNoApps: Boolean = false,
 ) {
     val selectedMethod: PaymentMethod get() = methods.first { it.id == selectedMethodId }
+}
+
+val CashMethod = PaymentMethod(CASH_METHOD_ID, "Cash", "$", null)
+
+fun payMethodsFor(handles: List<PaymentHandle>, currency: String): List<PaymentMethod> {
+    val byMethod = handles.filter { !it.isDeleted }.associateBy { it.methodId }
+    return PaymentApps.all
+        .filter { it.accepts(currency) }
+        .mapNotNull { app -> byMethod[app.id]?.let { PaymentMethod(app.id, app.name, app.badge, it.handle) } }
 }
 
 val SamplePayMethods = listOf(
@@ -64,6 +82,7 @@ class PayScreenViewModel @AssistedInject constructor(
     userService: UserService,
     userRepository: UserRepository,
     groupRepository: GroupRepository,
+    paymentHandleRepository: PaymentHandleRepository,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -75,27 +94,36 @@ class PayScreenViewModel @AssistedInject constructor(
         ): PayScreenViewModel
     }
 
-    private val selection = MutableStateFlow(Selection(methodId = SamplePayMethods.first().id))
+    private val selection = MutableStateFlow(Selection(methodId = null))
 
-    private data class Selection(val methodId: String, val isConfirmed: Boolean = false)
+    private val payeeHandles = paymentHandleRepository.getForUser(payeeId)
+
+    private data class Selection(val methodId: String?, val isConfirmed: Boolean = false, val openFailedFor: String? = null)
 
     val uiState: StateFlow<PayUiState> = combine(
         userService.currentUser(),
         userRepository.getById(payeeId),
         groupRepository.getById(groupId),
         selection,
-    ) { me, payee, group, selection ->
+        payeeHandles,
+    ) { me, payee, group, selection, handles ->
+        val currency = group?.currency ?: DEFAULT_CURRENCY
+        val apps = payMethodsFor(handles, currency)
+        val methods = apps + CashMethod
+        val selectedId = selection.methodId?.takeIf { id -> methods.any { it.id == id } } ?: methods.first().id
         PayUiState(
             payerAvatar = me?.avatarAnimal ?: AvatarAnimal.Fox,
             payeeName = payee?.userName.orEmpty(),
             payeeAvatar = payee?.avatarAnimal ?: AvatarAnimal.forKey(payeeId),
             groupName = group?.name.orEmpty(),
             amountCents = amountCents,
-            methods = SamplePayMethods,
-            selectedMethodId = selection.methodId,
+            methods = methods,
+            selectedMethodId = selectedId,
             isConfirmed = selection.isConfirmed,
             isDirectGroup = group?.isDirect == true,
-            currency = group?.currency ?: DEFAULT_CURRENCY,
+            currency = currency,
+            openFailedFor = selection.openFailedFor,
+            payeeHasNoApps = apps.isEmpty(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -106,21 +134,34 @@ class PayScreenViewModel @AssistedInject constructor(
             payeeAvatar = AvatarAnimal.forKey(payeeId),
             groupName = "",
             amountCents = amountCents,
-            methods = SamplePayMethods,
-            selectedMethodId = SamplePayMethods.first().id,
+            methods = listOf(CashMethod),
+            selectedMethodId = CASH_METHOD_ID,
             isConfirmed = false,
         ),
     )
 
     fun selectMethod(method: PaymentMethod) {
-        selection.update { if (it.isConfirmed) it else it.copy(methodId = method.id) }
+        selection.update { if (it.isConfirmed) it else it.copy(methodId = method.id, openFailedFor = null) }
     }
 
     fun confirm() {
-        selection.update { it.copy(isConfirmed = true) }
+        selection.update { it.copy(isConfirmed = true, openFailedFor = null) }
+    }
+
+    fun paymentLink(note: String): PaymentLink? {
+        val state = uiState.value
+        val method = state.selectedMethod
+        val handle = method.handle ?: return null
+        return PaymentLinks.build(PaymentRequest(method.id, handle, state.amountCents, state.currency, note))
+    }
+
+    fun onLaunchResult(result: LaunchResult) {
+        if (result == LaunchResult.Failed) {
+            selection.update { it.copy(isConfirmed = false, openFailedFor = uiState.value.selectedMethod.name) }
+        }
     }
 
     fun reset() {
-        selection.update { it.copy(isConfirmed = false) }
+        selection.update { it.copy(isConfirmed = false, openFailedFor = null) }
     }
 }

@@ -30,4 +30,26 @@
     <string name="receipt_tap_what_they_had">Tap everything %1$s had</string>
     <string name="receipt_share_so_far">%1$s so far, before service</string>
     <string name="receipt_no_matches">No one matches \"%1$s\"</string>
+    <string name="receipt_capture_title">Add a receipt</string>
+    <string name="receipt_take_photo">Take a photo</string>
+    <string name="receipt_choose_photo">Choose from gallery</string>
+    <string name="receipt_reading">Reading the receipt…</string>
+    <string name="receipt_untitled">Receipt</string>
+    <string name="receipt_type_items">Type the items in instead</string>
+    <string name="receipt_cd_currency">Receipt in %1$s. Tap to change.</string>
+    <string name="receipt_edit_item">Edit item</string>
+    <string name="receipt_new_item">Add an item</string>
+    <string name="receipt_edit_service">Service, tax and tip</string>
+    <string name="receipt_edit_total">Receipt total</string>
+    <string name="receipt_item_name">Item name</string>
+    <string name="receipt_price">Price</string>
+    <string name="receipt_save">Save</string>
+    <string name="receipt_delete_item">Delete item</string>
+    <string name="receipt_add_item">Add item</string>
+    <string name="receipt_save_scan">Save scan for training</string>
+    <string name="receipt_scan_saved">Saved for training ✓</string>
+    <string name="receipt_cd_edit_item">Edit %1$s</string>
+    <string name="receipt_hint_no_items">Add at least one item to split.</string>
+    <string name="receipt_hint_unassigned">Choose who had every item.</string>
+    <string name="receipt_hint_mismatch">Fix the items or the total so it adds up.</string>
 </resources>
