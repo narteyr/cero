@@ -1,5 +1,17 @@
 package com.crunchy.cero.ui.screens.pay
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.crunchy.cero.services.payments.LaunchResult
 import com.crunchy.cero.ui.components.SelectionMark
 import com.crunchy.cero.ui.components.CeroHaptic
 import com.crunchy.cero.ui.components.withHaptic
@@ -81,6 +93,15 @@ fun PayScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val note = stringResource(R.string.pay_note, state.groupName.ifBlank { state.payeeName })
+    var awaitingReturn by rememberSaveable { mutableStateOf(false) }
+    val continueToConfirm = {
+        awaitingReturn = false
+        onContinue(state.selectedMethod)
+        viewModel.resetAfterLeaving()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (awaitingReturn && state.isConfirmed) continueToConfirm()
+    }
     PayContent(
         state = state,
         modifier = modifier,
@@ -89,16 +110,20 @@ fun PayScreen(
         onConfirm = {
             viewModel.confirm()
             onPaymentConfirmed(state.selectedMethod)
-            val link = viewModel.paymentLink(note)
-            if (link != null) {
-                scope.launch {
+            val link = if (state.selectedMethod.isCash) null else viewModel.paymentLink(note)
+            scope.launch {
+                if (link == null) {
+                    delay(RECORD_PAUSE_MS)
+                    continueToConfirm()
+                } else {
                     delay(OPEN_APP_DELAY_MS)
-                    viewModel.onLaunchResult(PaymentLauncher.open(context, link))
+                    val result = PaymentLauncher.open(context, link)
+                    viewModel.onLaunchResult(result)
+                    awaitingReturn = result != LaunchResult.Failed
                 }
             }
         },
-        onContinue = { onContinue(state.selectedMethod) },
-        onReset = viewModel::reset,
+        onContinue = continueToConfirm,
     )
 }
 
@@ -110,7 +135,6 @@ fun PayContent(
     onSelectMethod: (PaymentMethod) -> Unit = {},
     onConfirm: () -> Unit = {},
     onContinue: () -> Unit = {},
-    onReset: () -> Unit = {},
 ) {
     val colors = CeroTheme.colors
     val amount = formatCents(state.amountCents, state.currency)
@@ -191,36 +215,23 @@ fun PayContent(
                     modifier = Modifier.padding(top = Spacing.sm),
                 )
             }
-            if (state.isConfirmed) {
+            AnimatedVisibility(
+                visible = state.isConfirmed && !state.selectedMethod.isCash,
+                enter = fadeIn(tween(220, delayMillis = 500)) + expandVertically(),
+                exit = fadeOut(tween(120)) + shrinkVertically(),
+            ) {
                 Box(
                     modifier = Modifier
                         .padding(top = Spacing.xs)
-                        .fillMaxWidth()
-                        .height(Sizes.iconButton)
-                        .clickable(onClick = withHaptic(CeroHaptic.Tap, onContinue)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.pay_continue),
-                        style = CeroTheme.type.bodySmall.copy(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            textDecoration = TextDecoration.Underline,
-                        ),
-                        color = colors.textPrimary,
-                    )
-                }
-                Box(
-                    modifier = Modifier
                         .height(Sizes.iconButton)
                         .clip(CircleShape)
-                        .clickable(onClick = withHaptic(CeroHaptic.Tap, onReset))
+                        .clickable(onClick = withHaptic(CeroHaptic.Tap, onContinue))
                         .padding(horizontal = Spacing.md),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.pay_reset_slider),
-                        style = CeroTheme.type.secondary,
+                        text = stringResource(R.string.pay_continue),
+                        style = CeroTheme.type.secondary.copy(fontWeight = FontWeight.Medium),
                         color = colors.textSecondary,
                     )
                 }
@@ -335,3 +346,4 @@ private fun PayConfirmedDarkPreview() {
 }
 
 private const val OPEN_APP_DELAY_MS = 450L
+private const val RECORD_PAUSE_MS = 700L

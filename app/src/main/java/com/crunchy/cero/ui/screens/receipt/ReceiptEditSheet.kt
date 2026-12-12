@@ -53,6 +53,8 @@ fun ReceiptEditSheet(
     onSave: (name: String, cents: Long) -> Unit,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    amountLabel: String = stringResource(R.string.receipt_price),
+    saveLabel: String = stringResource(R.string.receipt_save),
 ) {
     val colors = CeroTheme.colors
     var name by rememberSaveable { mutableStateOf(initialName.orEmpty()) }
@@ -84,7 +86,7 @@ fun ReceiptEditSheet(
             }
             EditField(
                 value = if (cents == 0L) "" else cents.toString(),
-                label = stringResource(R.string.receipt_price),
+                label = amountLabel,
                 display = formatCents(cents, currency),
                 onValueChange = { digits -> cents = digits.filter { it.isDigit() }.trimStart('0').take(9).toLongOrNull() ?: 0L },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -92,7 +94,7 @@ fun ReceiptEditSheet(
                 modifier = Modifier.padding(top = Spacing.sm),
             )
             PrimaryButton(
-                text = stringResource(R.string.receipt_save),
+                text = saveLabel,
                 onClick = { onSave(name, cents) },
                 enabled = canSave,
                 modifier = Modifier

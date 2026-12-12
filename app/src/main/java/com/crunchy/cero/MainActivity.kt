@@ -1,5 +1,6 @@
 package com.crunchy.cero
 
+import com.crunchy.cero.ui.screens.pay.isCash
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import com.crunchy.cero.ui.components.LocalSharedTransitionScope
@@ -266,7 +267,7 @@ private fun AppNavDisplay(modifier: Modifier, backStack: NavBackStack<NavKey>) {
                             modifier = Modifier.fillMaxSize(),
                             onBack = { backStack.removeLastOrNull() },
                             onContinue = { method ->
-                                backStack.add(PayConfirmScreenRoute(route.groupId, route.payeeId, route.amountCents, method.name))
+                                backStack.add(PayConfirmScreenRoute(route.groupId, route.payeeId, route.amountCents, method.name, recordNow = method.isCash))
                             },
                         )
                     }

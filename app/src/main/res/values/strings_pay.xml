@@ -11,8 +11,7 @@
     <string name="pay_slide_to_record_cash">Slide to record cash</string>
     <string name="pay_opening">Opening %1$s</string>
     <string name="pay_recorded_cash">Recorded as paid in cash</string>
-    <string name="pay_continue">Continue: come back to Cero</string>
-    <string name="pay_reset_slider">Reset the slider</string>
+    <string name="pay_continue">Back already? Continue</string>
     <string name="pay_note">Cero · %1$s</string>
     <string name="pay_open_failed">Couldn\'t open %1$s. Try another way to pay.</string>
     <string name="pay_no_apps">%1$s hasn\'t added a payment app yet. You can still settle in cash.</string>

@@ -1,5 +1,9 @@
 package com.crunchy.cero.ui.screens.payconfirm
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.crunchy.cero.ui.screens.receipt.ReceiptEditSheet
 import com.crunchy.cero.ui.components.CeroHaptic
 import com.crunchy.cero.ui.components.withHaptic
 import androidx.compose.animation.core.animateFloatAsState
@@ -61,19 +65,18 @@ fun PayConfirmScreen(
     onClose: () -> Unit = {},
     onDone: () -> Unit = {},
     onTryAnotherWay: () -> Unit = {},
-    onPaidDifferentAmount: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     PayConfirmContent(
         state = state,
         modifier = modifier,
         onClose = onClose,
-        onYes = viewModel::answerYes,
+        onYes = { viewModel.answerYes() },
+        onPaidAmount = viewModel::answerYes,
         onNotYet = viewModel::answerNotYet,
         onReset = viewModel::reset,
         onDone = onDone,
         onTryAnotherWay = onTryAnotherWay,
-        onPaidDifferentAmount = onPaidDifferentAmount,
     )
 }
 
@@ -87,22 +90,25 @@ fun PayConfirmContent(
     onReset: () -> Unit = {},
     onDone: () -> Unit = {},
     onTryAnotherWay: () -> Unit = {},
-    onPaidDifferentAmount: () -> Unit = {},
+    onPaidAmount: (Long) -> Unit = {},
 ) {
     val colors = CeroTheme.colors
+    var editingAmount by rememberSaveable { mutableStateOf(false) }
+    val settledFully = state.remainingCents == 0L
     val amount = formatCents(state.amountCents, state.currency)
     val ringLabel = when (state.step) {
-        PayConfirmStep.Yes -> stringResource(R.string.payconfirm_ring_you_and, state.payeeName)
+        PayConfirmStep.Yes -> if (settledFully) stringResource(R.string.payconfirm_ring_you_and, state.payeeName)
+            else stringResource(R.string.payconfirm_ring_you_owe, state.payeeName)
         else -> stringResource(R.string.payconfirm_ring_you_owe, state.payeeName)
     }
-    val ringAmount = if (state.step == PayConfirmStep.Yes) formatCents(0, state.currency) else amount
+    val ringAmount = if (state.step == PayConfirmStep.Yes) formatCents(state.remainingCents, state.currency) else amount
     val heading = when (state.step) {
         PayConfirmStep.Asking -> stringResource(R.string.payconfirm_asking_heading, state.payeeName)
-        PayConfirmStep.Yes -> stringResource(R.string.payconfirm_yes_heading)
+        PayConfirmStep.Yes -> stringResource(if (settledFully) R.string.payconfirm_yes_heading else R.string.payconfirm_partial_heading)
         PayConfirmStep.NotYet -> stringResource(R.string.payconfirm_not_yet_heading)
     }
     val body = when (state.step) {
-        PayConfirmStep.Asking -> stringResource(R.string.payconfirm_asking_body, state.methodName)
+        PayConfirmStep.Asking -> null
         PayConfirmStep.Yes -> stringResource(R.string.payconfirm_yes_body, amount, state.payeeName, groupLabel(state))
         PayConfirmStep.NotYet -> stringResource(R.string.payconfirm_not_yet_body, state.payeeName, amount, groupLabel(state))
     }
@@ -126,7 +132,10 @@ fun PayConfirmContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Spacer(Modifier.size(Sizes.iconButton))
-                CaptionText(stringResource(R.string.payconfirm_back_from, state.methodName))
+                CaptionText(
+                    if (state.recordedNow) stringResource(R.string.pay_title)
+                    else stringResource(R.string.payconfirm_back_from, state.methodName),
+                )
                 CircleIconButton(
                     icon = R.drawable.ic_close,
                     contentDescription = stringResource(R.string.cd_close),
@@ -151,13 +160,15 @@ fun PayConfirmContent(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = 300.dp),
                 )
-                Text(
-                    text = body,
-                    style = CeroTheme.type.bodySmall.copy(fontSize = 14.sp, lineHeight = 21.sp),
-                    color = colors.textSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 290.dp),
-                )
+                if (body != null) {
+                    Text(
+                        text = body,
+                        style = CeroTheme.type.bodySmall.copy(fontSize = 14.sp, lineHeight = 21.sp),
+                        color = colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(max = 290.dp),
+                    )
+                }
             }
         }
         Column(
@@ -176,7 +187,7 @@ fun PayConfirmContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlineButton(text = stringResource(R.string.payconfirm_not_yet), onClick = onNotYet)
-                    TextLinkButton(text = stringResource(R.string.payconfirm_different_amount), onClick = onPaidDifferentAmount)
+                    TextLinkButton(text = stringResource(R.string.payconfirm_different_amount), onClick = { editingAmount = true })
                 }
                 PayConfirmStep.Yes -> {
                     InvertedButton(text = stringResource(R.string.payconfirm_done), onClick = onDone)
@@ -192,6 +203,21 @@ fun PayConfirmContent(
                 }
             }
         }
+    }
+    if (editingAmount) {
+        ReceiptEditSheet(
+            title = stringResource(R.string.payconfirm_how_much_title, state.payeeName),
+            initialName = null,
+            initialCents = state.owedCents,
+            currency = state.currency,
+            amountLabel = stringResource(R.string.payconfirm_amount_paid),
+            saveLabel = stringResource(R.string.payconfirm_record_payment),
+            onSave = { _, cents ->
+                editingAmount = false
+                onPaidAmount(cents)
+            },
+            onDismiss = { editingAmount = false },
+        )
     }
 }
 

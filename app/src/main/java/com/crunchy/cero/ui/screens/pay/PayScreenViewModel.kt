@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.pay
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.crunchy.cero.data.local.entity.DEFAULT_CURRENCY
@@ -165,4 +167,13 @@ class PayScreenViewModel @AssistedInject constructor(
     fun reset() {
         selection.update { it.copy(isConfirmed = false, openFailedFor = null) }
     }
+
+    fun resetAfterLeaving() {
+        viewModelScope.launch {
+            delay(RESET_AFTER_LEAVING_MS)
+            reset()
+        }
+    }
 }
+
+private const val RESET_AFTER_LEAVING_MS = 600L

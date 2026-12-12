@@ -107,6 +107,8 @@ class SyncService @Inject constructor(
         pushScheduler.cancel()
         withContext(Dispatchers.IO) { database.clearAllTables() }
         cursorStore.clear()
+        lastSyncedAt = 0L
+        _status.value = SyncStatus.Idle
     }
 
     suspend fun pull(): Result<Unit> = mutex.withLock {

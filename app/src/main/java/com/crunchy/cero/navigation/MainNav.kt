@@ -39,6 +39,7 @@ data class PayConfirmScreenRoute(
     val payeeId: String,
     val amountCents: Long,
     val methodName: String,
+    val recordNow: Boolean = false,
 ): NavKey
 
 

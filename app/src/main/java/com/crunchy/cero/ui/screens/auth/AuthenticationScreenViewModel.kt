@@ -18,6 +18,7 @@ import javax.inject.Inject
 
 sealed interface AuthenticationUiState {
     object Init: AuthenticationUiState
+    object Loading: AuthenticationUiState
     data class Success(@StringRes val messageRes: Int): AuthenticationUiState
     data class Error(@StringRes val messageRes: Int): AuthenticationUiState
 }
@@ -31,7 +32,13 @@ class AuthenticationScreenViewModel @Inject constructor(
     var authenticationUiState by mutableStateOf<AuthenticationUiState>(AuthenticationUiState.Init)
         private set
 
+    fun clearMessage() {
+        if (authenticationUiState !is AuthenticationUiState.Loading) authenticationUiState = AuthenticationUiState.Init
+    }
+
     fun signUp(email: String, userName: String, password: String) {
+        if (authenticationUiState is AuthenticationUiState.Loading) return
+        authenticationUiState = AuthenticationUiState.Loading
         viewModelScope.launch {
             authenticationUiState = userService.signUserWithEmailAndPassword(email, userName, password)
                 .fold(
@@ -42,6 +49,8 @@ class AuthenticationScreenViewModel @Inject constructor(
     }
 
     fun signIn(email: String, password: String) {
+        if (authenticationUiState is AuthenticationUiState.Loading) return
+        authenticationUiState = AuthenticationUiState.Loading
         viewModelScope.launch {
             authenticationUiState = userService.signIn(email, password)
                 .fold(

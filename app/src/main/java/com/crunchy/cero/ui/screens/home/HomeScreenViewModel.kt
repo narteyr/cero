@@ -1,5 +1,7 @@
 package com.crunchy.cero.ui.screens.home
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -114,6 +116,7 @@ class HomeScreenViewModel @Inject constructor(
         val isRefreshing: Boolean = false,
         val isOffline: Boolean = false,
         val isSyncing: Boolean = false,
+        val syncSettled: Boolean = false,
         @StringRes val errorRes: Int? = null,
     )
 
@@ -129,10 +132,18 @@ class HomeScreenViewModel @Inject constructor(
 
     private val friendsWithMoney = combine(groupService.friends(), money, ::Pair)
 
-    private val syncState = combine(refreshState, syncService.status) { refresh, status ->
+    private val firstSyncGrace = flow {
+        emit(false)
+        delay(FIRST_SYNC_GRACE_MILLIS)
+        emit(true)
+    }
+
+    private val syncState = combine(refreshState, syncService.status, firstSyncGrace) { refresh, status, graceOver ->
         refresh.copy(
             isSyncing = status == SyncStatus.Syncing,
             isOffline = status == SyncStatus.Offline,
+            syncSettled = graceOver || syncService.lastSyncedAt > 0L ||
+                status is SyncStatus.Synced || status is SyncStatus.Offline || status is SyncStatus.Failed,
         )
     }
 
@@ -183,11 +194,14 @@ class HomeScreenViewModel @Inject constructor(
             )
         }
 
+        val balances = groupRows + friendRows
+        val loaded = balances.isNotEmpty() || refresh.syncSettled
         HomeUiState(
             username = me?.userName.orEmpty(),
             avatar = me?.userAvatar ?: UserAvatar(AvatarAnimal.Fox),
-            balances = groupRows + friendRows,
-            isRefreshing = refresh.isRefreshing || refresh.isSyncing && groupRows.isEmpty() && friendRows.isEmpty(),
+            balances = balances,
+            isLoaded = loaded,
+            isRefreshing = refresh.isRefreshing || refresh.isSyncing && balances.isEmpty() && loaded,
             isOffline = refresh.isOffline,
             syncErrorRes = refresh.errorRes,
             homeCurrency = money.homeCurrency,
@@ -218,3 +232,5 @@ class HomeScreenViewModel @Inject constructor(
         else -> BalanceDirection.Settled
     }
 }
+
+private const val FIRST_SYNC_GRACE_MILLIS = 10_000L

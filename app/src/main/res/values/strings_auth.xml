@@ -1,0 +1,14 @@
+<resources>
+    <string name="auth_sign_in">Sign in</string>
+    <string name="auth_create_account">Create account</string>
+    <string name="auth_welcome_back">Welcome back</string>
+    <string name="auth_join_title">Get started</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_username">Username</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_show">Show</string>
+    <string name="auth_hide">Hide</string>
+    <string name="auth_cd_show_password">Show password</string>
+    <string name="auth_cd_hide_password">Hide password</string>
+    <string name="auth_working">One moment…</string>
+</resources>

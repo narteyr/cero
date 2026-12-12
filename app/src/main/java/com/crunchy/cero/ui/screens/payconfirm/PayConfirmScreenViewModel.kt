@@ -30,7 +30,11 @@ data class PayConfirmUiState(
     val isDirectGroup: Boolean = false,
     val isSaving: Boolean = false,
     val currency: String = DEFAULT_CURRENCY,
-)
+    val recordedNow: Boolean = false,
+    val owedCents: Long = amountCents,
+) {
+    val remainingCents: Long get() = if (step == PayConfirmStep.Yes) (owedCents - amountCents).coerceAtLeast(0L) else owedCents
+}
 
 val SamplePayConfirmUiState = PayConfirmUiState(
     payeeName = "Lena",
@@ -44,6 +48,7 @@ private data class ConfirmProgress(
     val step: PayConfirmStep = PayConfirmStep.Asking,
     val settlementId: String? = null,
     val isSaving: Boolean = false,
+    val paidCents: Long? = null,
 )
 
 @HiltViewModel(assistedFactory = PayConfirmScreenViewModel.Factory::class)
@@ -59,7 +64,23 @@ class PayConfirmScreenViewModel @AssistedInject constructor(
         fun create(route: PayConfirmScreenRoute): PayConfirmScreenViewModel
     }
 
-    private val progress = MutableStateFlow(ConfirmProgress())
+    private val progress = MutableStateFlow(
+        if (route.recordNow) ConfirmProgress(step = PayConfirmStep.Yes, isSaving = true) else ConfirmProgress(),
+    )
+
+    init {
+        if (route.recordNow) {
+            viewModelScope.launch {
+                expenseService.settleUp(route.groupId, route.payeeId, route.amountCents)
+                    .onSuccess { settlement ->
+                        progress.value = ConfirmProgress(step = PayConfirmStep.Yes, settlementId = settlement.id)
+                    }
+                    .onFailure {
+                        progress.value = ConfirmProgress()
+                    }
+            }
+        }
+    }
 
     val uiState: StateFlow<PayConfirmUiState> = combine(
         userRepository.getById(route.payeeId),
@@ -70,11 +91,13 @@ class PayConfirmScreenViewModel @AssistedInject constructor(
             payeeName = payee?.userName.orEmpty(),
             methodName = route.methodName,
             groupName = group?.name.orEmpty(),
-            amountCents = route.amountCents,
+            amountCents = progress.paidCents ?: route.amountCents,
+            owedCents = route.amountCents,
             step = progress.step,
             isDirectGroup = group?.isDirect == true,
             currency = group?.currency ?: DEFAULT_CURRENCY,
             isSaving = progress.isSaving,
+            recordedNow = route.recordNow,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -84,17 +107,22 @@ class PayConfirmScreenViewModel @AssistedInject constructor(
             methodName = route.methodName,
             groupName = "",
             amountCents = route.amountCents,
-            step = PayConfirmStep.Asking,
+            step = if (route.recordNow) PayConfirmStep.Yes else PayConfirmStep.Asking,
+            recordedNow = route.recordNow,
         ),
     )
 
-    fun answerYes() {
-        if (progress.value.isSaving || progress.value.settlementId != null) return
+    fun answerYes(paidCents: Long = route.amountCents) {
+        if (paidCents <= 0L || progress.value.isSaving || progress.value.settlementId != null) return
         viewModelScope.launch {
             progress.update { it.copy(isSaving = true) }
-            expenseService.settleUp(route.groupId, route.payeeId, route.amountCents)
+            expenseService.settleUp(route.groupId, route.payeeId, paidCents)
                 .onSuccess { settlement ->
-                    progress.value = ConfirmProgress(step = PayConfirmStep.Yes, settlementId = settlement.id)
+                    progress.value = ConfirmProgress(
+                        step = PayConfirmStep.Yes,
+                        settlementId = settlement.id,
+                        paidCents = paidCents.takeIf { it != route.amountCents },
+                    )
                 }
                 .onFailure {
                     progress.update { it.copy(isSaving = false) }

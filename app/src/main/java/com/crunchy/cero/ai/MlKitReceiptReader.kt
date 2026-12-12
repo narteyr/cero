@@ -11,6 +11,9 @@ import android.net.Uri
 import com.crunchy.cero.exceptions.ReceiptUnreadableException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import kotlinx.coroutines.delay
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +47,17 @@ class MlKitReceiptReader @Inject constructor(
         return if (nothingFound) Result.failure(ReceiptUnreadableException()) else Result.success(scan.receipt)
     }
 
+    private suspend fun ensureRecognizerReady() {
+        val modules = ModuleInstall.getClient(context)
+        suspend fun ready() = modules.areModulesAvailable(recognizer).await().areModulesAvailable()
+        if (ready()) return
+        modules.installModules(ModuleInstallRequest.newBuilder().addApi(recognizer).build()).await()
+        repeat(MODULE_WAIT_ATTEMPTS) {
+            if (ready()) return
+            delay(MODULE_WAIT_MILLIS)
+        }
+    }
+
     suspend fun scan(image: Uri): ReceiptScan? {
         val input = try {
             withContext(Dispatchers.IO) { InputImage.fromFilePath(context, image) }
@@ -52,6 +66,7 @@ class MlKitReceiptReader @Inject constructor(
             return null
         }
         val text = try {
+            ensureRecognizerReady()
             recognizer.process(input).await()
         } catch (e: Exception) {
             debugLog("Text recognition failed", e)
@@ -132,5 +147,7 @@ class MlKitReceiptReader @Inject constructor(
         const val TAG = "Receipt"
         const val MODEL_DIR = "receipt_model"
         const val LABEL_WIDTH = 12
+        const val MODULE_WAIT_ATTEMPTS = 60
+        const val MODULE_WAIT_MILLIS = 500L
     }
 }

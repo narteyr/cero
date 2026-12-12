@@ -96,7 +96,11 @@ fun ActivityContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ReceiptScanIllustration()
-                Text(stringResource(R.string.no_activity_yet))
+                Text(
+                    text = stringResource(R.string.no_activity_yet),
+                    style = CeroTheme.type.body,
+                    color = CeroTheme.colors.textPrimary,
+                )
             }
         }
         LazyColumn(

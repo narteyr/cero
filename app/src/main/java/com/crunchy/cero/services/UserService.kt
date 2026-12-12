@@ -87,6 +87,7 @@ class UserService @Inject constructor(
             }
             userRepository.saveFromServer(user)
             sessionStore.setCurrentUserId(user.id)
+            syncService.requestSync()
             Result.success(user)
         } catch (e: AuthRestException) {
             Result.failure(
